@@ -1,0 +1,2585 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#06050c">
+<meta http-equiv="Cache-Control" content="no-store">
+<meta http-equiv="Pragma" content="no-cache">
+<title>双影棋</title>
+<style>
+:root{ --red:#ff5f7e; --blue:#5fb8ff; --text:#eef1fa; --dim:#878fa8; --line:rgba(255,255,255,.09); }
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0}
+body{
+  background:radial-gradient(120% 75% at 50% 0%,#1a1030 0%,#0a0814 52%,#06050c 100%);
+  color:var(--text);overflow:hidden;overscroll-behavior:none;
+  font-family:-apple-system,"PingFang SC","Noto Sans CJK SC",system-ui,sans-serif;
+  user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:manipulation;
+}
+#app{
+  position:relative;width:100%;max-width:460px;height:100%;margin:0 auto;
+  display:flex;flex-direction:column;gap:7px;
+  padding:calc(env(safe-area-inset-top,0px) + 9px) 12px calc(env(safe-area-inset-bottom,0px) + 10px);
+}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex:0 0 auto}
+.side{display:flex;align-items:center;gap:6px;min-width:0}
+.dot{width:10px;height:10px;border-radius:50%;flex:0 0 auto}
+.dot.r{background:var(--red);box-shadow:0 0 10px var(--red)}
+.dot.b{background:var(--blue);box-shadow:0 0 10px var(--blue)}
+.side .nm{font-size:10px;color:var(--dim);letter-spacing:.5px}
+.side .sc{font-size:16px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.1}
+.mid{text-align:center;flex:0 0 auto}
+.mid .rd{font-size:9.5px;letter-spacing:1.5px;color:#5f6880;font-weight:700}
+.mid .sub2{font-size:10px;color:#8a7fb8;margin-top:1px}
+main{flex:1 1 auto;min-height:0;display:flex;align-items:center;justify-content:center;position:relative}
+#board{position:relative}
+.cell{
+  position:absolute;background:rgba(170,190,255,.30);
+  clip-path:polygon(25% 0%,75% 0%,100% 50%,75% 100%,25% 100%,0% 50%);
+  transition:background .15s;
+}
+.cell::before{
+  content:"";position:absolute;inset:1.8px;background:#141b32;
+  clip-path:polygon(25% 0%,75% 0%,100% 50%,75% 100%,25% 100%,0% 50%);
+  transition:background .15s;
+}
+.cell.mv{background:rgba(180,150,255,.95)}
+.cell.mv::before{background:rgba(128,100,255,.85)}
+.cell.gone{opacity:0;pointer-events:none;transition:opacity .5s}
+.cell.mine::before{background:repeating-linear-gradient(45deg,#5c1322 0 5px,#2a0812 5px 10px)}
+.cell.mine::after{
+  content:"☠";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  font-size:12px;color:rgba(255,130,150,.55);pointer-events:none;
+}
+.cell.mv-mine{background:rgba(255,70,90,.98)}
+.cell.mv-safe{background:rgba(90,235,150,.95)}
+.cell.mv-safe::before{background:rgba(26,110,64,.78)}
+.cell.mv-danger{ background:rgba(255,88,108,.95); }
+.cell.mv-danger::before{background:rgba(158,30,46,.9)}
+.cell.mv-own{background:rgba(255,180,70,.95)}
+.cell.mv-own::before{background:rgba(190,120,35,.85)}
+.cell.from{background:rgba(255,255,255,.85)}
+.cell.from::before{background:rgba(60,70,110,.9)}
+#layer{position:absolute;inset:0;pointer-events:none}
+.pc{
+  position:absolute;display:grid;place-items:center;
+  transition:transform .38s cubic-bezier(.3,.9,.35,1.05), opacity .35s, scale .35s;
+  will-change:transform;
+  filter:drop-shadow(0 2px 5px rgba(0,0,0,.85));
+}
+.pc.kinged::after, .pc[data-t="king"]::after{
+  content:"";position:absolute;inset:-3px;border-radius:50%;
+  box-shadow:0 0 0 1.6px rgba(255,255,255,.55), 0 0 16px rgba(255,255,255,.22);
+  pointer-events:none;
+}
+.pc .body{width:100%;height:100%;display:grid;place-items:center;position:relative;
+  outline:1.4px solid rgba(6,8,18,.55);outline-offset:-1.4px}
+.pc.r .body{background:radial-gradient(circle at 34% 30%,#ffb3c2,#e02348 72%);
+  box-shadow:0 0 14px -2px var(--red),inset 0 -3px 8px rgba(0,0,0,.35)}
+.pc.b .body{background:radial-gradient(circle at 34% 30%,#b2ddff,#1a72c9 72%);
+  box-shadow:0 0 14px -2px var(--blue),inset 0 -3px 8px rgba(0,0,0,.35)}
+.pc[data-t="pawn"] .body{border-radius:50%}
+.pc[data-t="king"] .body{clip-path:polygon(
+  50% 0%,64.4% 25%,93.3% 25%,78.9% 50%,93.3% 75%,64.4% 75%,
+  50% 100%,35.6% 75%,6.7% 75%,21.1% 50%,6.7% 25%,35.6% 25%)}
+.pc[data-t="jiang"] .body{clip-path:polygon(25% 0%,75% 0%,100% 50%,75% 100%,25% 100%,0% 50%)}
+.pc[data-t="god"] .body{clip-path:polygon(50% 0%,93% 25%,93% 75%,50% 100%,7% 75%,7% 25%)}
+.pc[data-t="xian"] .body{clip-path:polygon(30% 0%,70% 0%,100% 30%,100% 70%,70% 100%,30% 100%,0% 70%,0% 30%)}
+.pc[data-t="mine"] .body{clip-path:polygon(50% 0%,61% 34%,100% 50%,61% 66%,50% 100%,39% 66%,0% 50%,39% 34%)}
+.pc[data-t="zu"] .body{clip-path:polygon(50% 100%,0% 0%,100% 0%)}
+.pc[data-t="mine"] .body::after{content:"";position:absolute;inset:38%;border-radius:50%;background:rgba(0,0,0,.55)}
+.pc[data-t="shield"] .body{border-radius:6px;opacity:.92}
+.pc[data-t="shield"] .body::after{content:"";position:absolute;inset:22%;border-radius:3px;background:rgba(0,0,0,.35)}
+.pc[data-t="walker"] .body{border-radius:4px;transform:rotate(45deg) scale(.86)}
+.pc[data-t="anchor"] .body{border-radius:5px}
+.pc[data-t="anchor"] .body::after{content:"";position:absolute;width:28%;height:28%;border-radius:2px;background:rgba(0,0,0,.45)}
+.pc .lbl{
+  position:absolute;font-size:8.5px;font-weight:900;color:#0a0a12;opacity:.72;pointer-events:none;
+  letter-spacing:0;text-shadow:0 1px 0 rgba(255,255,255,.25);
+}
+.pc.promote .body{animation:promotePulse .75s ease-out}
+@keyframes promotePulse{
+  0%{filter:brightness(1)}
+  25%{filter:brightness(2.6);scale:1.35}
+  100%{filter:brightness(1);scale:1}
+}
+.pc.threat .body{outline:2px solid rgba(255,95,115,.95);outline-offset:0}
+.pc.threat{animation:threatBlink .85s ease-in-out infinite}
+@keyframes threatBlink{
+  0%,100%{filter:drop-shadow(0 0 3px rgba(255,70,95,.25))}
+  50%{filter:drop-shadow(0 0 18px rgba(255,70,95,1))}
+}
+.pc.pinned{opacity:.42;filter:grayscale(.55)}
+.pc.pinned .body{outline:2px dashed rgba(255,209,102,.95);outline-offset:1px}
+.pc.sel{filter:brightness(1.2)}
+.pc.sel .body{outline:2px solid #fff;outline-offset:1px}
+
+.pc.die{animation:die .45s ease-in forwards}
+@keyframes die{55%{scale:1.4;filter:brightness(2.4)}100%{scale:.05;opacity:0}}
+.bannerRow{flex:0 0 auto;display:flex;align-items:center;gap:6px}
+#banner{
+  flex:1 1 auto;text-align:center;font-size:12.5px;color:#c3cbe2;min-height:19px;
+  letter-spacing:.2px;line-height:1.5;
+}
+#banner b{font-weight:800}
+.miniBtn{
+  flex:0 0 auto;width:30px;height:30px;border-radius:9px;border:1px solid var(--line);
+  background:rgba(255,255,255,.06);color:#cfd6ea;font-size:13px;font-family:inherit;
+  display:grid;place-items:center;cursor:pointer;padding:0;
+}
+.miniBtn:active{transform:scale(.94)}
+.modal{position:fixed;inset:0;z-index:60;display:none;align-items:flex-end;justify-content:center;
+  background:rgba(4,5,12,.72);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.modal.show{display:flex}
+.sheet{
+  width:100%;max-width:460px;max-height:76vh;display:flex;flex-direction:column;
+  background:linear-gradient(180deg,#161b33,#0a0d1b 72%);
+  border:1px solid rgba(255,255,255,.12);border-bottom:0;border-radius:22px 22px 0 0;
+  padding:14px 14px calc(env(safe-area-inset-bottom,0px) + 14px);
+  box-shadow:0 -18px 50px -20px #000;
+  animation:sheetUp .25s cubic-bezier(.2,.9,.3,1.1);
+}
+@keyframes sheetUp{from{transform:translateY(44px);opacity:0}to{transform:none;opacity:1}}
+.sheetHead{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.sheetHead b{font-size:15px;font-weight:800}
+.sheetHead .tag{font-size:10px;color:var(--dim);border:1px solid var(--line);padding:2px 7px;border-radius:7px}
+.sheetHead .miniBtn{margin-left:auto}
+.logList{
+  flex:1 1 auto;overflow-y:auto;min-height:120px;-webkit-overflow-scrolling:touch;
+  font-size:11.5px;line-height:1.5;font-variant-numeric:tabular-nums;
+}
+.logRow{
+  padding:6px 9px;border-radius:8px;margin-bottom:4px;color:#b9c3dd;
+  background:rgba(255,255,255,.035);border-left:2px solid rgba(140,120,255,.35);
+  word-break:break-word;
+}
+.logRow.hit{background:rgba(255,95,126,.12);border-left-color:var(--red);color:#ffc3cf}
+.logRow.sys{background:transparent;border-left-color:transparent;color:#7f89a6;text-align:center;font-size:10.5px}
+.replayStage{width:100%;display:flex;justify-content:center;overflow:hidden;margin:4px 0 6px}
+.replayInner{position:relative;transform-origin:top left}
+.replayText{font-size:11.5px;color:#b9c3dd;text-align:center;min-height:32px;line-height:1.5;padding:0 4px}
+.replayCtrl{display:flex;align-items:center;gap:10px;margin-top:10px}
+.rbtn{
+  flex:0 0 auto;width:44px;height:38px;border-radius:11px;border:1px solid var(--line);
+  background:rgba(255,255,255,.08);color:#dfe6f5;font-size:15px;font-family:inherit;cursor:pointer;
+}
+.rbtn:active{transform:scale(.95)}
+#replayRange{flex:1;accent-color:#7a5cff}
+.histRow{cursor:pointer;display:flex;flex-direction:column;gap:2px}
+.histRow .hmeta{font-size:10px;color:#6d7896}
+.logRow .rn{color:#6d7896;margin-right:5px}
+.logEmpty{text-align:center;color:var(--dim);font-size:11.5px;padding:30px 10px}
+.reviewBox{
+  font-size:11px;color:#a9b6d8;line-height:1.65;text-align:left;max-width:300px;
+  background:rgba(120,100,255,.09);border:1px solid rgba(140,120,255,.28);
+  border-radius:11px;padding:8px 11px;
+}
+.reviewBox b{color:#c9b6ff;font-weight:800}
+.ver{font-size:9.5px;color:#5f6880;letter-spacing:.5px;margin-top:2px}
+.netRow{display:flex;align-items:center;gap:8px}
+.netRow input{
+  width:120px;height:40px;border-radius:11px;border:1px solid var(--line);
+  background:rgba(255,255,255,.07);color:#fff;font-family:inherit;font-size:16px;
+  letter-spacing:3px;text-align:center;outline:none;
+}
+.netRow .btn{min-width:96px}
+.trainStatus{font-size:11px;color:#9fb0d8;text-align:center;min-height:15px;padding-top:6px}
+.sheetFoot{padding-top:10px;text-align:center}
+.sheetFoot .btn{height:40px;min-width:150px;font-size:13px}
+.bombBtn{
+  display:none;flex:0 0 auto;height:30px;padding:0 11px;border-radius:9px;border:0;
+  background:linear-gradient(160deg,#ff6a3d,#d81b3a);color:#fff;
+  font-family:inherit;font-size:12px;font-weight:800;letter-spacing:.5px;
+  box-shadow:0 6px 16px -8px #ff2d55,inset 0 1px 0 rgba(255,255,255,.28);
+  cursor:pointer;
+}
+.bombBtn.show{display:block}
+.bombBtn:active{transform:scale(.95)}
+.confirmBar{
+  position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 58px);
+  transform:translate(-50%,150%);opacity:0;pointer-events:none;
+  width:min(94vw,420px);display:flex;align-items:center;gap:8px;z-index:70;
+  background:rgba(26,18,8,.97);border:1px solid rgba(255,180,70,.45);
+  border-radius:14px;padding:9px 11px;
+  transition:transform .22s,opacity .22s;
+  box-shadow:0 16px 36px -16px #000;
+}
+.confirmBar.show{transform:translate(-50%,0);opacity:1;pointer-events:auto}
+.confirmBar .txt{flex:1;font-size:12px;color:#ffd8a8;line-height:1.4}
+.confirmBar button{
+  height:33px;padding:0 14px;border-radius:10px;border:0;font-family:inherit;
+  font-size:12.5px;font-weight:750;cursor:pointer;
+}
+#confirmYes{background:linear-gradient(160deg,#ff8a3d,#e04b1e);color:#fff}
+#confirmNo{background:rgba(255,255,255,.1);color:#cfd6ea;border:1px solid var(--line)}
+.toast{
+  position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 80px);
+  transform:translate(-50%,8px);opacity:0;pointer-events:none;
+  background:rgba(20,22,38,.95);border:1px solid rgba(255,255,255,.13);
+  color:#fff;font-size:12.5px;padding:9px 16px;border-radius:11px;z-index:90;
+  transition:opacity .2s,transform .2s;white-space:nowrap;
+}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.overlay{
+  position:absolute;inset:0;z-index:30;display:none;flex-direction:column;
+  align-items:center;justify-content:center;gap:11px;padding:24px;text-align:center;
+  background:rgba(6,5,12,.9);backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px);
+}
+.overlay.show{display:flex}
+.overlay h2{
+  margin:0;font-size:23px;font-weight:850;letter-spacing:.5px;
+  background:linear-gradient(100deg,#ff8fa8,#c9a4ff 55%,#7fc8ff);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+}
+.overlay p{margin:0;font-size:11.5px;color:#98a2bd;line-height:1.85;max-width:300px}
+.overlay p b{color:#dfe6ff}
+.lvRow{display:flex;align-items:center;gap:7px;margin-top:2px;flex-wrap:wrap;justify-content:center}
+.lvRow span{font-size:11px;color:#8f9ab8;letter-spacing:.5px}
+.lv{
+  height:36px;min-width:58px;padding:0 12px;border-radius:11px;
+  border:1px solid var(--line);background:rgba(255,255,255,.06);color:#cfd6ea;
+  font-family:inherit;font-size:12.5px;font-weight:700;cursor:pointer;
+}
+.lv.on{background:linear-gradient(160deg,#5b6bff,#8b3dff);border-color:transparent;color:#fff;
+  box-shadow:0 8px 20px -10px #5b6bff}
+.lv:active{transform:scale(.96)}
+.legend{display:grid;grid-template-columns:1fr 1fr;gap:5px 12px;font-size:10.5px;color:#8f9ab8;text-align:left;margin-top:2px}
+.legend i{font-style:normal;color:#c9b6ff;font-weight:700}
+.btn{
+  height:45px;min-width:170px;padding:0 22px;border:0;border-radius:13px;
+  font-size:14.5px;font-weight:800;letter-spacing:.5px;color:#fff;font-family:inherit;cursor:pointer;
+  background:linear-gradient(160deg,#7a5cff,#c34bff);
+  box-shadow:0 12px 28px -14px #8b5cff,inset 0 1px 0 rgba(255,255,255,.24);
+  transition:transform .12s,filter .2s;
+}
+.btn:active{transform:scale(.96);filter:brightness(1.1)}
+.btn.sub{background:rgba(255,255,255,.09);box-shadow:none;border:1px solid var(--line);font-weight:650;height:40px;min-width:140px;font-size:12.5px}
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="bar">
+    <div class="side"><span class="dot r"></span><div><div class="nm">红方</div><div class="sc" id="sR">6</div></div></div>
+    <div class="mid"><div class="rd" id="round">回合 1</div><div class="sub2" id="limit">上限 40 回合</div></div>
+    <div class="side" style="justify-content:flex-end"><div style="text-align:right"><div class="nm">蓝方</div><div class="sc" id="sB">6</div></div><span class="dot b"></span></div>
+  </div>
+  <main><div id="board"><div id="layer"></div></div></main>
+  <div class="bannerRow">
+    <span id="banner">红方选择要移动的子</span>
+    <button class="bombBtn" id="bombBtn">💥 自爆</button>
+    <button class="miniBtn" id="giveUpBtn" aria-label="认输">🏳️</button>
+    <button class="miniBtn" id="logBtn" aria-label="对局记录">📋</button>
+  </div>
+  <div class="overlay show" id="ov"></div>
+
+  <div class="modal" id="logModal">
+    <div class="sheet">
+      <div class="sheetHead">
+        <b>对局记录</b><span class="tag" id="logTag">0 回合</span>
+        <button class="miniBtn" id="logHist" aria-label="历史对局">史</button>
+        <button class="miniBtn" id="logClose" aria-label="关闭">✕</button>
+      </div>
+      <div class="logList" id="logList"></div>
+      <div class="sheetFoot">
+        <button class="btn sub" id="logCopy">复制全部</button>
+      </div>
+    </div>
+  </div>
+  <div class="modal" id="replayModal">
+    <div class="sheet">
+      <div class="sheetHead">
+        <b>回放</b><span class="tag" id="replayRound">开局</span>
+        <button class="miniBtn" id="replayClose" aria-label="关闭">✕</button>
+      </div>
+      <div class="replayStage" id="replayStage"><div class="replayInner" id="replayInner"></div></div>
+      <div class="replayText" id="replayText"></div>
+      <div class="replayCtrl">
+        <button class="rbtn" id="replayPrev">◀</button>
+        <input type="range" id="replayRange" min="0" max="0" value="0">
+        <button class="rbtn" id="replayNext">▶</button>
+      </div>
+    </div>
+  </div>
+  <div class="modal" id="aiModal">
+    <div class="sheet">
+      <div class="sheetHead">
+        <b>AI 档案</b><span class="tag" id="aiGen">第 1 代</span>
+        <button class="miniBtn" id="aiClose" aria-label="关闭">✕</button>
+      </div>
+      <div class="logList" id="aiList"></div>
+      <div class="trainStatus" id="aiTrainStatus"></div>
+      <div class="sheetFoot">
+        <button class="btn sub" id="aiTrain">🏋️ 让 AI 自己练 6 局</button>
+      </div>
+    </div>
+  </div>
+  <div class="confirmBar" id="confirmBar">
+    <span class="txt" id="confirmText"></span>
+    <button id="confirmYes">吃</button>
+    <button id="confirmNo">取消</button>
+  </div>
+  <div class="toast" id="toast"></div>
+</div>
+<script>
+(function(){
+'use strict';
+
+/* ================= 常量 ================= */
+var R = 4;               // 半径 4 → 61 格
+var MAX_ROUND = 100;
+var DIRS = [[1,-1,0],[1,0,-1],[0,1,-1],[-1,1,0],[-1,0,1],[0,-1,1]];
+// 兵只能向前：红方(下)走 ↑ ↖ ↗，蓝方(上)镜像走 ↓ ↙ ↘
+var PAWN_DIR = { red: [5,4,0], blue: [2,1,3] };
+var S3 = Math.sqrt(3);
+var ARROWS = ['↗','↘','↓','↙','↖','↑'];        // 直向（将、兵）
+var ARROWS2 = ['→','↘','↙','←','↖','↗'];       // 拐向（相）
+var $ = function(id){ return document.getElementById(id); };
+
+/* ================= 棋盘数据 ================= */
+var CELLS = [];       // {q,r,x,y,el}
+var MAP = {};         // "q,r" -> cell
+function key(q, r){ return q + ',' + r; }
+
+(function genCells(){
+  for (var q = -R; q <= R; q++){
+    for (var r = -R; r <= R; r++){
+      var s = -q - r;
+      if (Math.abs(s) > R) continue;
+      CELLS.push({ q: q, r: r, x: 0, y: 0, el: null });
+    }
+  }
+  CELLS.sort(function(a, b){ return (a.r - b.r) || (a.q - b.q); });
+  CELLS.forEach(function(c){ MAP[key(c.q, c.r)] = c; });
+})();
+
+function cellAt(q, r){ return MAP[key(q, r)] || null; }
+
+/* ================= 状态 ================= */
+var state = {
+  pieces: [], phase: 'idle', round: 1, over: false, aiLevel: 'normal',
+  mines: {}, radius: R, collapsed: {}, idle: 0,
+  sel: null, moves: [], redPick: null, bluePick: null,
+  vsAI: false, result: '',
+  siege: { red: 0, blue: 0 },
+  online: { on: false, color: null, code: null, sent: false }
+};
+var SIZE = 40, HEXW = 69, HEXH = 80, PAD = 6;
+var pendingMove = null, pendingConfirm = null, pendingDeselect = false;
+var TURN_MS = 120000;          // 每回合思考上限：2 分钟
+var turnTimer = null, turnDeadline = 0;
+var boardEl, layerEl;
+
+/* ================= 布局 ================= */
+function layout(){
+  var wrap = $('board') ? $('board').parentNode : null;
+  var availW = (wrap && wrap.clientWidth) || 340;
+  var availH = (wrap && wrap.clientHeight) || 520;
+
+  // 平顶六边形：宽 11 单位，高 7√3 单位
+  var unitW = 3 * R + 2;
+  var unitH = S3 * (2 * R + 1);
+  SIZE = Math.min((availW - PAD * 2) / unitW, (availH - PAD * 2) / unitH);
+  SIZE = Math.max(18, SIZE);
+
+  HEXW = 2 * SIZE;
+  HEXH = S3 * SIZE;
+
+  // 像素坐标
+  var minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9;
+  CELLS.forEach(function(c){
+    c.px = 1.5 * SIZE * c.q;
+    c.py = S3 * SIZE * (c.r + c.q / 2);
+    if (c.px < minX) minX = c.px;
+    if (c.px > maxX) maxX = c.px;
+    if (c.py < minY) minY = c.py;
+    if (c.py > maxY) maxY = c.py;
+  });
+  var W = (maxX - minX) + HEXW + PAD * 2;
+  var H = (maxY - minY) + HEXH + PAD * 2;
+  boardEl.style.width = Math.ceil(W) + 'px';
+  boardEl.style.height = Math.ceil(H) + 'px';
+  boardEl.style.transformOrigin = '50% 50%';
+  boardEl.style.transform = state.viewFlip ? 'rotate(180deg)' : '';
+
+  var ox = PAD + HEXW / 2 - minX;
+  var oy = PAD + HEXH / 2 - minY;
+  CELLS.forEach(function(c){
+    c.cx = c.px + ox;
+    c.cy = c.py + oy;
+    if (c.el){
+      c.el.style.left = (c.cx - HEXW / 2) + 'px';
+      c.el.style.top = (c.cy - HEXH / 2) + 'px';
+      c.el.style.width = HEXW + 'px';
+      c.el.style.height = HEXH + 'px';
+    }
+  });
+  renderPieces(true);
+}
+
+/* ================= 建模 ================= */
+function buildBoard(){
+  boardEl = $('board');
+  boardEl.innerHTML = '';
+  CELLS.forEach(function(c){
+    var el = document.createElement('div');
+    el.className = 'cell';
+    el.dataset.q = c.q;
+    el.dataset.r = c.r;
+    boardEl.appendChild(el);
+    c.el = el;
+  });
+  var lay = document.createElement('div');
+  lay.id = 'layer';
+  boardEl.appendChild(lay);
+  layerEl = lay;
+  state.pieces.forEach(function(p){ p.el = null; });
+}
+
+var PIECE_DEF = {
+  king:   { name: '帝', size: 0.78, z: 6 },
+  jiang:  { name: '将', size: 0.64, z: 5 },
+  god:    { name: '神', size: 0.68, z: 7 },
+  xian:   { name: '仙', size: 0.68, z: 7 },
+  shield: { name: '盾', size: 0.62, z: 2 },
+  mine:   { name: '雷', size: 0.58, z: 3 },
+  zu:     { name: '卒', size: 0.50, z: 4 },
+  pawn:   { name: '兵', size: 0.46, z: 4 },
+  walker: { name: '相', size: 0.56, z: 4 }
+};
+
+// 四套对称阵型，红方坐标；蓝方自动旋转 180°
+var LAYOUTS = {
+  A: { name: '梯次', red: [
+    { type: 'king',   q:  0, r: 4 },
+    { type: 'god',    q: -2, r: 4 }, { type: 'god',    q:  2, r: 2 },
+    { type: 'xian',   q: -3, r: 4 }, { type: 'xian',   q:  3, r: 1 },
+    { type: 'shield', q: -2, r: 3 }, { type: 'shield', q:  2, r: 1 },
+    { type: 'mine',   q: -4, r: 4 }, { type: 'mine',   q:  4, r: 0 },
+    { type: 'jiang',  q: -3, r: 3 }, { type: 'jiang',  q:  3, r: 0 },
+    { type: 'walker', q: -1, r: 2 }, { type: 'walker', q:  1, r: 1 },
+    { type: 'pawn',   q: -3, r: 2 }, { type: 'pawn',   q:  3, r: -1 }
+  ]},
+  B: { name: '将锋', red: [
+    { type: 'king',   q:  0, r: 4 },
+    { type: 'god',    q: -2, r: 4 }, { type: 'god',    q:  2, r: 2 },
+    { type: 'xian',   q: -3, r: 4 }, { type: 'xian',   q:  3, r: 1 },
+    { type: 'shield', q: -2, r: 3 }, { type: 'shield', q:  2, r: 1 },
+    { type: 'mine',   q: -4, r: 4 }, { type: 'mine',   q:  4, r: 0 },
+    { type: 'jiang',  q: -3, r: 2 }, { type: 'jiang',  q:  3, r: -1 },
+    { type: 'walker', q: -1, r: 2 }, { type: 'walker', q:  1, r: 1 },
+    { type: 'pawn',   q: -2, r: 2 }, { type: 'pawn',   q:  2, r: 0 }
+  ]},
+  C: { name: '相锋', red: [
+    { type: 'king',   q:  0, r: 4 },
+    { type: 'god',    q: -2, r: 4 }, { type: 'god',    q:  2, r: 2 },
+    { type: 'xian',   q: -3, r: 4 }, { type: 'xian',   q:  3, r: 1 },
+    { type: 'shield', q: -2, r: 3 }, { type: 'shield', q:  2, r: 1 },
+    { type: 'mine',   q: -4, r: 4 }, { type: 'mine',   q:  4, r: 0 },
+    { type: 'walker', q: -3, r: 2 }, { type: 'walker', q:  3, r: -1 },
+    { type: 'jiang',  q: -1, r: 2 }, { type: 'jiang',  q:  1, r: 1 },
+    { type: 'pawn',   q: -2, r: 2 }, { type: 'pawn',   q:  2, r: 0 }
+  ]},
+  D: { name: '双翼', red: [
+    { type: 'king',   q:  0, r: 4 },
+    { type: 'god',    q: -2, r: 4 }, { type: 'god',    q:  2, r: 2 },
+    { type: 'xian',   q: -3, r: 4 }, { type: 'xian',   q:  3, r: 1 },
+    { type: 'shield', q: -4, r: 4 }, { type: 'shield', q:  4, r: 0 },
+    { type: 'mine',   q: -3, r: 3 }, { type: 'mine',   q:  3, r: 0 },
+    { type: 'walker', q: -2, r: 2 }, { type: 'walker', q:  2, r: 0 },
+    { type: 'jiang',  q: -1, r: 2 }, { type: 'jiang',  q:  1, r: 1 },
+    { type: 'pawn',   q: -3, r: 2 }, { type: 'pawn',   q:  3, r: -1 }
+  ]}
+};
+var LAYOUT_KEY = 'td-layout';
+var layoutKey = (function(){
+  try { var v = localStorage.getItem(LAYOUT_KEY); if (v && LAYOUTS[v]) return v; } catch (e) {}
+  return 'A';
+})();
+
+// 支持 ?layout=A 这种链接，方便收藏四个版本
+(function(){
+  try {
+    var m = /[?&]layout=([ABCD])/i.exec(window.location.search);
+    if (m && LAYOUTS[m[1].toUpperCase()]){
+      layoutKey = m[1].toUpperCase();
+      localStorage.setItem(LAYOUT_KEY, layoutKey);
+    }
+  } catch (e) {}
+})();
+
+function makePieces(){
+  // 每套阵型都左右对称（关于帝的竖轴），帝的四个邻格留空
+  var def = LAYOUTS[layoutKey] || LAYOUTS.A;
+  var red = def.red;
+  var list = [];
+  var id = 0;
+  red.forEach(function(d){
+    list.push({ id: id++, color: 'red', type: d.type, q: d.q, r: d.r, dead: false, el: null });
+  });
+  red.forEach(function(d){
+    list.push({ id: id++, color: 'blue', type: d.type, q: -d.q, r: -d.r, dead: false, el: null });
+  });
+  return list;
+}
+
+/* ================= 渲染 ================= */
+function pieceAt(q, r){
+  for (var i = 0; i < state.pieces.length; i++){
+    var p = state.pieces[i];
+    if (!p.dead && p.q === q && p.r === r) return p;
+  }
+  return null;
+}
+
+function aliveOf(color){
+  return state.pieces.filter(function(p){ return !p.dead && p.color === color; });
+}
+
+function makeEl(p){
+  var el = document.createElement('div');
+  el.className = 'pc ' + (p.color === 'red' ? 'r' : 'b');
+  el.dataset.t = p.type;
+  var body = document.createElement('div');
+  body.className = 'body';
+  var lbl = document.createElement('div');
+  lbl.className = 'lbl';
+  lbl.textContent = PIECE_DEF[p.type].name;
+  if (state.viewFlip) lbl.style.transform = 'rotate(' + (p.color === 'red' ? 180 : 0) + 'deg)';
+  body.appendChild(lbl);
+  el.appendChild(body);
+  return el;
+}
+
+function sizePiece(p){
+  var d = Math.min(HEXW, HEXH) * PIECE_DEF[p.type].size;
+  if (!p.el) return d;
+  p.el.style.width = d + 'px';
+  p.el.style.height = d + 'px';
+  return d;
+}
+
+function renderPieces(instant){
+  state.pieces.forEach(function(p){
+    if (p.dead){
+      if (p.el) p.el.style.opacity = '0';
+      return;
+    }
+    if (!p.el){
+      p.el = makeEl(p);
+      layerEl.appendChild(p.el);
+    }
+    p.el.style.zIndex = PIECE_DEF[p.type].z;
+    var d = sizePiece(p);
+    var c = cellAt(p.q, p.r);
+    if (!c) return;
+    if (instant) p.el.style.transition = 'none';
+    var rot = (p.color === 'blue') ? ' rotate(180deg)' : '';
+    p.el.style.transform = 'translate(' + (c.cx - d / 2) + 'px,' + (c.cy - d / 2) + 'px)' + rot;
+    if (instant){
+      void p.el.offsetHeight;
+      p.el.style.transition = '';
+    }
+  });
+}
+
+function paintCells(){
+  // 选中王时，算出"敌人这回合也能到的格" → 撞上就双死
+  var danger = null;
+  if (state.sel){
+    danger = {};
+    var foeColor = state.sel.color === 'red' ? 'blue' : 'red';
+    state.pieces.forEach(function(p){
+      if (p.dead || p.color !== foeColor) return;
+      var ms = movesFor(p);
+      for (var i = 0; i < ms.length; i++) danger[key(ms[i].q, ms[i].r)] = 1;
+    });
+  }
+
+  CELLS.forEach(function(c){
+    c.el.className = 'cell';
+    if (state.collapsed[key(c.q, c.r)]){ c.el.classList.add('gone'); return; }
+    if (state.mines[key(c.q, c.r)]) c.el.classList.add('mine');
+    if (!state.sel || !state.movesSrc) return;
+    if (c.q === state.movesSrc.q && c.r === state.movesSrc.r) c.el.classList.add('from');
+    for (var i = 0; i < state.moves.length; i++){
+      if (state.moves[i].q === c.q && state.moves[i].r === c.r){
+        var occ = pieceAt(c.q, c.r);
+        if (state.mines[key(c.q, c.r)]){
+          c.el.classList.add('mv-mine');
+        } else if (occ && state.sel && occ.color === state.sel.color){
+          c.el.classList.add('mv-own');
+        } else if (danger){
+          c.el.classList.add(danger[key(c.q, c.r)] ? 'mv-danger' : 'mv-safe');
+        } else {
+          c.el.classList.add('mv');
+        }
+      }
+    }
+  });
+  var bombEl = $('bombBtn');
+  if (bombEl) bombEl.classList.toggle('show', !!(state.sel && state.sel.type === 'mine'));
+
+  state.pieces.forEach(function(p){
+    if (!p.el) return;
+    p.el.classList.toggle('sel', !!(state.sel && state.sel.id === p.id));
+    p.el.classList.toggle('pinned', !!p.pinned);
+  });
+
+  markThreat();
+}
+
+// 标出"这回合可能被吃掉的自己子"
+function markThreat(){
+  var myColor = (state.phase === 'red') ? 'red' : (state.phase === 'blue' ? 'blue' : null);
+  if (state.online && state.online.on) myColor = state.online.color;
+  if (state.vsAI && myColor === 'blue') myColor = null;   // 和 AI 打时，不给对方标红
+  var reach = {};
+  if (myColor){
+    var foeColor = myColor === 'red' ? 'blue' : 'red';
+    state.pieces.forEach(function(p){
+      if (p.dead || p.color !== foeColor) return;
+      var ms = movesFor(p);
+      for (var i = 0; i < ms.length; i++) reach[key(ms[i].q, ms[i].r)] = 1;
+    });
+  }
+  state.pieces.forEach(function(p){
+    if (!p.el) return;
+    var risky = !!(myColor && !p.dead && p.color === myColor && reach[key(p.q, p.r)]);
+    p.el.classList.toggle('threat', risky);
+  });
+}
+
+/* ================= 走法 ================= */
+// 这个子在本回合开始时站在哪（移动过就用起点）
+function startPosOf(o){
+  var pk = (o.color === 'red') ? state.redPick : state.bluePick;
+  if (pk && pk.id === o.id && pk.from) return { q: pk.from.q, r: pk.from.r };
+  return { q: o.q, r: o.r };
+}
+
+// 爆炸判定：炸之前在场，或炸之后在场，都算 —— 跑不掉
+function inBlast(mine, o){
+  var m = { q: mine.q, r: mine.r };
+  if (dist(m, startPosOf(o)) <= 1) return true;
+  return dist(m, { q: o.q, r: o.r }) <= 1;
+}
+
+function dist(a, b){
+  var dq = a.q - b.q, dr = a.r - b.r, ds = (-a.q - a.r) - (-b.q - b.r);
+  return (Math.abs(dq) + Math.abs(dr) + Math.abs(ds)) / 2;
+}
+
+function shieldAt(q, r){
+  var o = pieceAt(q, r);
+  return !!(o && o.type === 'shield');
+}
+
+function isGone(q, r){ return !!state.collapsed[key(q, r)]; }
+
+function canLand(p, tq, tr){
+  if (!cellAt(tq, tr)) return false;
+  return !isGone(tq, tr);
+}
+
+function movesFor(p){
+  var out = [];
+  if (p.pinned) return out;      // 连追帝被钉住，这一回合不能动
+  var mt = p.moveAs || p.type;   // 继位的新帝：走法沿用吃它的那个子
+  if (mt === 'mine'){
+    // 雷：可以走周围六格；也可以"落回自己格子"= 自爆
+    for (var mg = 0; mg < 6; mg++){
+      var md = DIRS[mg];
+      var mq = p.q + md[0], mr = p.r + md[1];
+      if (canLand(p, mq, mr)) out.push({ q: mq, r: mr });
+    }
+    return out;
+  }
+  if (mt === 'zu'){
+    // 卒：周围六格各走一步
+    for (var zz = 0; zz < 6; zz++){
+      var zd = DIRS[zz];
+      var zq = p.q + zd[0], zr = p.r + zd[1];
+      if (canLand(p, zq, zr)) out.push({ q: zq, r: zr });
+    }
+    return out;
+  }
+  if (mt === 'shield'){
+    // 盾：将的直跳 + 相的拐跳，一共 12 个目标
+    for (var sj = 0; sj < 6; sj++){
+      var a = DIRS[sj], b = DIRS[(sj + 1) % 6];
+      if (shieldAt(p.q + a[0], p.r + a[1])) continue;      // 路被盾堵住
+      var sq = p.q + a[0] * 2, sr = p.r + a[1] * 2;
+      if (cellAt(sq, sr)) out.push({ q: sq, r: sr });
+      var cq = p.q + a[0] + b[0], cr = p.r + a[1] + b[1];
+      if (cellAt(cq, cr)) out.push({ q: cq, r: cr });
+    }
+    return out;
+  }
+  if (mt === 'jiang'){
+    // 将：先走 1 格；再直跳 2 格。跳的路上有盾就跳不过去
+    for (var j = 0; j < 6; j++){
+      var dj = DIRS[j];
+      var qj1 = p.q + dj[0], rj1 = p.r + dj[1];
+      if (canLand(p, qj1, rj1)) out.push({ q: qj1, r: rj1 });
+      if (shieldAt(qj1, rj1)) continue;
+      var qj = p.q + dj[0] * 2;
+      var rj = p.r + dj[1] * 2;
+      if (canLand(p, qj, rj)) out.push({ q: qj, r: rj });
+    }
+    return out;
+  }
+  if (mt === 'xian'){
+    // 仙：和相同一个方向（拐跳线），但不限长度，一路走到底
+    for (var xg = 0; xg < 6; xg++){
+      var a = DIRS[xg], b = DIRS[(xg + 1) % 6];
+      var xdq = a[0] + b[0], xdr = a[1] + b[1];
+      var xq = p.q, xr = p.r;
+      for (var xs = 1; xs < 12; xs++){
+        xq += xdq; xr += xdr;
+        if (!cellAt(xq, xr)) break;
+        if (isGone(xq, xr)) break;
+        if (state.mines[key(xq, xr)]) break;
+        out.push({ q: xq, r: xr });
+        if (shieldAt(xq, xr)) break;      // 能吃掉盾，但穿不过去
+      }
+    }
+    return out;
+  }
+  if (mt === 'god'){
+    // 神：六个方向直线滑行，不限距离；碰到子就停在它那里，雷区过不去
+    for (var g = 0; g < 6; g++){
+      var dg = DIRS[g];
+      var cq = p.q, cr = p.r;
+      for (var step = 1; step < 20; step++){
+        cq += dg[0]; cr += dg[1];
+        if (!cellAt(cq, cr)) break;
+        if (isGone(cq, cr)) break;
+        if (state.mines[key(cq, cr)]) break;
+        out.push({ q: cq, r: cr });
+        if (shieldAt(cq, cr)) break;   // 能吃掉盾，但过不去
+        if (pieceAt(cq, cr)) break;
+      }
+    }
+    return out;
+  }
+  if (mt === 'walker'){
+    // 相：先走 1 格；再拐跳（走两步、拐一次）到 6 个"夹在两条线中间"的格
+    var wi;
+    for (wi = 0; wi < 6; wi++){
+      var wd = DIRS[wi];
+      if (canLand(p, p.q + wd[0], p.r + wd[1])) out.push({ q: p.q + wd[0], r: p.r + wd[1] });
+    }
+    for (wi = 0; wi < 6; wi++){
+      var a = DIRS[wi], b = DIRS[(wi + 1) % 6];
+      if (shieldAt(p.q + a[0], p.r + a[1])) continue;      // 拐角有盾挡着
+      var tq = p.q + a[0] + b[0];
+      var tr = p.r + a[1] + b[1];
+      if (canLand(p, tq, tr)) out.push({ q: tq, r: tr });
+    }
+    return out;
+  }
+  var dirs = (mt === 'king') ? [0,1,2,3,4,5] : PAWN_DIR[p.color];
+  for (var k = 0; k < dirs.length; k++){
+    var d = DIRS[dirs[k]];
+    var q2 = p.q + d[0];
+    var r2 = p.r + d[1];
+    if (canLand(p, q2, r2)) out.push({ q: q2, r: r2 });
+  }
+  return out;
+}
+
+function hasAnyMove(color){
+  var list = aliveOf(color);
+  for (var i = 0; i < list.length; i++){
+    if (movesFor(list[i]).length) return true;
+  }
+  return false;
+}
+
+/* ================= 回合流程 ================= */
+/* ================= 对局记录 ================= */
+var gameLog = [];
+var logText = [];
+
+function pushLog(html, text, cls){
+  gameLog.push({ h: html, t: text, cls: cls || '' });
+  logText.push(text);
+  if (gameLog.length > 400){ gameLog.shift(); logText.shift(); }
+}
+
+function dirArrow(a, b, type){
+  if (!a || !b) return '';
+  var dq = b.q - a.q, dr = b.r - a.r;
+  var n = Math.max(Math.abs(dq), Math.abs(dr), Math.abs(dq + dr));
+  if (!n) return '·';
+  var i;
+  for (i = 0; i < 6; i++){
+    var d = DIRS[i];
+    if (dq === d[0] * n && dr === d[1] * n) return ARROWS[i];
+  }
+  if (type === 'walker' || type === 'xian' || type === 'shield'){
+    for (i = 0; i < 6; i++){
+      var e = DIRS[i], f = DIRS[(i + 1) % 6];
+      var vq = e[0] + f[0], vr = e[1] + f[1];
+      if (vq === 0) continue;
+      if (dq % vq !== 0) continue;
+      var m = dq / vq;
+      if (m > 0 && dr === vr * m) return ARROWS2[i];
+    }
+  }
+  return '?';
+}
+
+function pieceName(p){ return (p.color === 'red' ? '红' : '蓝') + PIECE_DEF[p.type].name; }
+
+/* ---------------- 棋盘快照 / 回放 ---------------- */
+var TYPE_IDX = ['king','jiang','walker','pawn','god','xian','shield','mine','zu'];
+
+function snapPieces(){
+  return state.pieces.filter(function(p){ return !p.dead; }).map(function(p){
+    return [(p.color === 'red' ? 1 : 0), TYPE_IDX.indexOf(p.type), p.q, p.r];
+  });
+}
+
+function pushSnapshot(text){
+  if (!state.replay) state.replay = [];
+  state.replay.push({ t: text || '', p: snapPieces() });
+  if (state.replay.length > 400) state.replay.shift();
+}
+
+var replayData = null, replayIdx = 0;
+
+function renderReplay(){
+  if (!replayData || !replayData.length) return;
+  var step = replayData[replayIdx] || replayData[0];
+  var inner = $('replayInner'), stage = $('replayStage');
+  if (!inner || !stage) return;
+  var bw = parseFloat(boardEl.style.width) || 300;
+  var bh = parseFloat(boardEl.style.height) || 300;
+  inner.style.width = bw + 'px';
+  inner.style.height = bh + 'px';
+  inner.innerHTML = '';
+  CELLS.forEach(function(c){
+    var cell = document.createElement('div');
+    cell.className = 'cell';
+    cell.style.left = (c.cx - HEXW / 2) + 'px';
+    cell.style.top = (c.cy - HEXH / 2) + 'px';
+    cell.style.width = HEXW + 'px';
+    cell.style.height = HEXH + 'px';
+    inner.appendChild(cell);
+  });
+  step.p.forEach(function(a){
+    var color = a[0] === 1 ? 'red' : 'blue';
+    var type = TYPE_IDX[a[1]] || 'pawn';
+    var c = cellAt(a[2], a[3]);
+    if (!c) return;
+    var d = Math.min(HEXW, HEXH) * PIECE_DEF[type].size;
+    var el = document.createElement('div');
+    el.className = 'pc ' + (color === 'red' ? 'r' : 'b');
+    el.dataset.t = type;
+    el.style.width = d + 'px';
+    el.style.height = d + 'px';
+    el.style.transform = 'translate(' + (c.cx - d / 2) + 'px,' + (c.cy - d / 2) + 'px)' +
+      (color === 'blue' ? ' rotate(180deg)' : '');
+    var body = document.createElement('div');
+    body.className = 'body';
+    var lbl = document.createElement('div');
+    lbl.className = 'lbl';
+    lbl.textContent = PIECE_DEF[type].name;
+    body.appendChild(lbl);
+    el.appendChild(body);
+    inner.appendChild(el);
+  });
+
+  var k = stage.clientWidth / bw;
+  inner.style.transform = 'scale(' + k + ')';
+  stage.style.height = Math.round(bh * k) + 'px';
+
+  $('replayRange').max = replayData.length - 1;
+  $('replayRange').value = replayIdx;
+  $('replayRound').textContent = replayIdx === 0 ? '开局' : ('第 ' + replayIdx + ' 回合');
+  $('replayText').innerHTML = step.t || '开局阵型';
+}
+
+function showReplay(hist){
+  if (!hist || !hist.rep || !hist.rep.length){ toast('这局没有棋盘快照'); return; }
+  replayData = hist.rep;
+  replayIdx = 0;
+  $('replayModal').classList.add('show');
+  renderReplay();
+}
+
+function replayStep(d){
+  if (!replayData) return;
+  replayIdx = Math.max(0, Math.min(replayData.length - 1, replayIdx + d));
+  renderReplay();
+}
+
+/* ---------------- 历史对局存档 ---------------- */
+var HISTORY_KEY = 'td-history';
+
+function loadHistory(){
+  try { var v = JSON.parse(localStorage.getItem(HISTORY_KEY)); return Array.isArray(v) ? v : []; }
+  catch (e) { return []; }
+}
+
+function saveGameToHistory(){
+  if (!logText.length) return;
+  try {
+    var h = loadHistory();
+    h.unshift({ d: Date.now(), r: state.result || '', n: state.round,
+                log: logText.slice(), rep: (state.replay || []).slice() });
+    localStorage.setItem(HISTORY_KEY, JSON.stringify(h.slice(0, 12)));
+  } catch (e) {}
+}
+
+var logView = 'current';
+
+function renderHistoryList(){
+  var list = $('logList');
+  if (!list) return;
+  list.innerHTML = '';
+  var h = loadHistory();
+  if (!h.length){
+    list.innerHTML = '<div class="logEmpty">还没有历史对局</div>';
+    return;
+  }
+  h.forEach(function(g, i){
+    var d = new Date(g.d);
+    var row = document.createElement('div');
+    row.className = 'logRow histRow';
+    row.innerHTML = '<b>' + (g.r || '对局') + '</b><span class="hmeta">' +
+      (d.getMonth() + 1) + '/' + d.getDate() + ' ' +
+      ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2) +
+      ' · ' + (g.n || '-') + ' 回合</span>';
+    row.addEventListener('click', function(){ logView = 'game:' + i; renderHistoryGame(i); });
+    list.appendChild(row);
+  });
+}
+
+function renderHistoryGame(idx){
+  var list = $('logList');
+  var h = loadHistory();
+  var g = h[idx];
+  if (!list || !g) return;
+  list.innerHTML = '';
+  var back = document.createElement('div');
+  back.className = 'logRow sys';
+  back.style.cursor = 'pointer';
+  back.textContent = '‹ 返回历史列表';
+  back.addEventListener('click', function(){ logView = 'history'; renderHistoryList(); });
+  list.appendChild(back);
+
+  if (g.rep && g.rep.length){
+    var playBtn = document.createElement('div');
+    playBtn.className = 'logRow';
+    playBtn.style.cssText = 'cursor:pointer;text-align:center;color:#a99bff;font-weight:700';
+    playBtn.textContent = '▶ 在棋盘上回放这一局';
+    playBtn.addEventListener('click', function(){ showReplay(g); });
+    list.appendChild(playBtn);
+  }
+  g.log.forEach(function(t){
+    var d = document.createElement('div');
+    d.className = 'logRow' + (t.indexOf('===') === 0 ? ' sys' : '');
+    d.textContent = t;
+    list.appendChild(d);
+  });
+  list.scrollTop = 0;
+}
+
+function renderLog(){
+  var list = $('logList');
+  if (!list) return;
+  list.innerHTML = '';
+  if (!gameLog.length){
+    list.innerHTML = '<div class="logEmpty">还没有走子</div>';
+  } else {
+    for (var i = 0; i < gameLog.length; i++){
+      var e = gameLog[i];
+      var d = document.createElement('div');
+      d.className = 'logRow' + (e.cls ? ' ' + e.cls : '');
+      d.innerHTML = e.h;
+      list.appendChild(d);
+    }
+    list.scrollTop = list.scrollHeight;
+  }
+  var tag = $('logTag');
+  if (tag) tag.textContent = state.round + ' 回合';
+}
+
+function showHistory(){
+  logView = 'history';
+  $('logModal').classList.add('show');
+  renderHistoryList();
+}
+
+function showLog(){
+  logView = 'current';
+  renderLog();
+  $('logModal').classList.add('show');
+}
+function hideLog(){ $('logModal').classList.remove('show'); }
+
+function toast(msg){
+  var t = $('toast');
+  if (!t) return;
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toast._t);
+  toast._t = setTimeout(function(){ t.classList.remove('show'); }, 1500);
+}
+
+function copyLog(){
+  var text = logText.join('\n');
+  if (!text){ toast('还没有记录'); return; }
+  var done = function(){ toast('已复制，可以发给别人了'); };
+  var fail = function(){
+    try {
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.cssText = 'position:fixed;opacity:0;top:0;left:0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+      done();
+    } catch (e) { toast('复制失败，长按选中上面文字'); }
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(text).then(done).catch(fail);
+  } else fail();
+}
+
+function saveLevel(){
+  try { localStorage.setItem('td-level', state.aiLevel); } catch (e) {}
+}
+
+function loadLevel(){
+  try {
+    var v = localStorage.getItem('td-level');
+    if (v && AI_LEVELS[v]) state.aiLevel = v;
+  } catch (e) {}
+}
+
+/* ---------------- 思考倒计时 ---------------- */
+function stopTurnClock(){
+  if (turnTimer){ clearInterval(turnTimer); turnTimer = null; }
+  turnDeadline = 0;
+  var el = $('limit');
+  if (el && el.style.color) el.style.color = '';
+  if (typeof updateHud === 'function') updateHud();
+}
+
+function startTurnClock(){
+  stopTurnClock();
+  turnDeadline = Date.now() + TURN_MS;
+  tickClock();
+  turnTimer = setInterval(tickClock, 250);
+}
+
+function tickClock(){
+  if (!turnDeadline) return;
+  var left = Math.max(0, turnDeadline - Date.now());
+  var el = $('limit');
+  if (el){
+    var sec = Math.ceil(left / 1000);
+    el.textContent = '⏱ ' + Math.floor(sec / 60) + ':' + ('0' + (sec % 60)).slice(-2);
+    el.style.color = left <= 20000 ? '#ff6b7a' : '#9a8fcb';
+  }
+  if (left <= 0){
+    turnDeadline = 0;
+    if (turnTimer){ clearInterval(turnTimer); turnTimer = null; }
+    onTurnTimeout();
+  }
+}
+
+function onTurnTimeout(){
+  var ph = state.phase;
+  if (ph === 'red'){
+    state.redPick = null;
+    state.sel = null; state.moves = []; state.movesSrc = null;
+    paintCells();
+    pushLog('⏱ 红方超时，本回合不动', '第' + state.round + '回合  ⏱ 红方超时，本回合不动', 'sys');
+    banner('⏱ <b style="color:#ff8fa8">红方</b>超时，这回合不走');
+    if (state.vsAI) beginBlue();
+    else { setPhase('handoff'); showHandoff(); }
+  } else if (ph === 'blue'){
+    state.bluePick = null;
+    state.sel = null; state.moves = []; state.movesSrc = null;
+    paintCells();
+    pushLog('⏱ 蓝方超时，本回合不动', '第' + state.round + '回合  ⏱ 蓝方超时，本回合不动', 'sys');
+    banner('⏱ <b style="color:#7fc8ff">蓝方</b>超时，这回合不走');
+    reveal();
+  }
+}
+
+function hideConfirm(){
+  pendingMove = null;
+  pendingConfirm = null;
+  pendingDeselect = false;
+  var bar = $('confirmBar');
+  if (bar) bar.classList.remove('show');
+}
+
+function askConfirm(text, onYes, deselectOnCancel){
+  pendingConfirm = onYes;
+  pendingDeselect = !!deselectOnCancel;
+  $('confirmText').textContent = text;
+  $('confirmBar').classList.add('show');
+}
+
+function askSelfEat(piece, to, victim){
+  pendingMove = { piece: piece, to: to };
+  askConfirm('吃掉自己的' + PIECE_DEF[victim.type].name + '？', function(){
+    var ph = state.phase;
+    if (ph !== 'red' && ph !== 'blue') return;
+    commit(ph === 'red' ? 'red' : 'blue', piece, to);
+  }, true);
+}
+
+function setPhase(p){ state.phase = p; }
+function banner(html){ $('banner').innerHTML = html; }
+
+function newGame(vsAI, bothAI){
+  state.pieces = [];
+  state.round = 1; state.over = false;
+  state.sel = null; state.moves = []; state.movesSrc = null;
+  state.redPick = null; state.bluePick = null;
+  state.result = '';
+  state.siege = { red: 0, blue: 0 };
+  state.viewFlip = !!(state.online && state.online.on && state.online.color === 'blue');
+  state.vsAI = !!vsAI;
+  state.bothAI = !!bothAI;
+  stopTurnClock();
+
+  gameLog = []; logText = [];
+  state.replay = [];
+  state.mines = {};
+  state.radius = R; state.collapsed = {}; state.idle = 0;
+  resetAiTrail(); lastReview = null;
+  buildBoard();
+  layout();
+  state.pieces = makePieces();
+  renderPieces(true);
+  pushLog('新对局 · ' + (state.vsAI ? '和 AI' : '双人同屏'),
+          '=== 新对局（' + (state.vsAI ? '和 AI' : '双人同屏') + '）===', 'sys');
+  pushSnapshot('开局阵型');
+  hideOverlay();
+  updateHud();
+  beginRed();
+}
+
+function beginRed(){
+  hideConfirm();
+  state.redPick = null;
+  state.bluePick = null;
+  state.sel = null; state.moves = []; state.movesSrc = null;
+  if (state.online && state.online.on){ startOnlineRound(); return; }
+  setPhase('red');
+  paintCells();
+  updateHud();
+  if (!hasAnyMove('red')){
+    banner('红方无路可走，跳过');
+    setTimeout(function(){ state.redPick = null; beginBlue(); }, 700);
+    return;
+  }
+  banner(state.bothAI ? '🤖 红方 AI 思考中…' : '<b style="color:#ff8fa8">红方</b> 选一个子' + siegeTag('red'));
+  startTurnClock();
+  if (state.bothAI) setTimeout(aiRedMove, 480);
+}
+
+function beginBlue(){
+  hideConfirm();
+  state.sel = null; state.moves = []; state.movesSrc = null;
+  setPhase('blue');
+  paintCells();
+  if (!hasAnyMove('blue')){
+    banner('蓝方无路可走，跳过');
+    setTimeout(function(){ state.bluePick = null; reveal(); }, 700);
+    return;
+  }
+  banner('<b style="color:#7fc8ff">蓝方</b> 选一个子' + siegeTag('blue'));
+  if (state.vsAI) setTimeout(aiMove, 560);
+  else startTurnClock();
+}
+
+function onCell(q, r){
+  if (state.bothAI) return;
+  var ph = state.phase, color;
+  if (state.online && state.online.on){
+    if (ph !== 'online' || state.online.sent) return;
+    color = state.online.color;
+  } else {
+    if (ph !== 'red' && ph !== 'blue') return;
+    if (state.vsAI && ph === 'blue') return;
+    color = ph === 'red' ? 'red' : 'blue';
+  }
+
+  if (state.sel){
+    for (var i = 0; i < state.moves.length; i++){
+      if (state.moves[i].q === q && state.moves[i].r === r){
+        var occ0 = pieceAt(q, r);
+        if (occ0 && occ0.color === color){
+          askSelfEat(state.sel, { q: q, r: r }, occ0);   // 吃自己人 → 先确认
+          return;
+        }
+        commit(color, state.sel, { q: q, r: r });
+        return;
+      }
+    }
+  }
+
+  var p = pieceAt(q, r);
+
+  // 点回自己刚拿起来的那个子 → 放下（取消）
+  if (p && state.sel && p.id === state.sel.id){
+    hideConfirm();
+    state.sel = null; state.moves = []; state.movesSrc = null;
+    paintCells();
+    banner('已放下');
+    return;
+  }
+
+  if (p && p.color === color){
+    var mv = movesFor(p);
+    if (!mv.length){
+      banner('这个子无路可走');
+      return;
+    }
+    state.sel = p;
+    state.moves = mv;
+    state.movesSrc = { q: p.q, r: p.r };
+    paintCells();
+    banner('已拿起 · <b style="color:#5feb96">绿=安全</b> <b style="color:#ff5f73">红=敌人也能到</b>');
+    return;
+  }
+  if (state.sel){ state.sel = null; state.moves = []; state.movesSrc = null; paintCells(); }
+}
+
+function commit(color, piece, to){
+  if (state.online && state.online.on){
+    if (state.online.sent) return;
+    if (!netSend({ t: 'move', id: piece.id, to: to })){
+      banner('⚠ 连接已断开，请刷新页面');
+      toast('连接已断开');
+      return;
+    }
+    state.online.sent = true;
+    state.sel = null; state.moves = []; state.movesSrc = null;
+    paintCells();
+    banner('已锁定，等对方…');
+    return;
+  }
+  stopTurnClock();
+  if (color === 'red'){
+    state.redPick = { id: piece.id, from: { q: piece.q, r: piece.r }, to: to, type: piece.type };
+    state.sel = null; state.moves = []; state.movesSrc = null;
+    paintCells();
+    if (state.vsAI) beginBlue();
+    else { setPhase('handoff'); showHandoff(); }
+  } else {
+    state.bluePick = { id: piece.id, from: { q: piece.q, r: piece.r }, to: to, type: piece.type };
+    state.sel = null; state.moves = []; state.movesSrc = null;
+    paintCells();
+    reveal();
+  }
+}
+
+function byId(id){
+  for (var i = 0; i < state.pieces.length; i++) if (state.pieces[i].id === id) return state.pieces[i];
+  return null;
+}
+
+function reveal(){
+  stopTurnClock();
+  setPhase('reveal');
+  var kfR = null, kfB = null;
+  state.pieces.forEach(function(p){
+    if (p.dead || p.type !== 'king') return;
+    if (p.color === 'red') kfR = { q: p.q, r: p.r }; else kfB = { q: p.q, r: p.r };
+  });
+  state.kingFrom = { red: kfR, blue: kfB };
+  var a = state.redPick ? byId(state.redPick.id) : null;
+  var b = state.bluePick ? byId(state.bluePick.id) : null;
+  if (a && !a.dead){ a.q = state.redPick.to.q; a.r = state.redPick.to.r; }
+  if (b && !b.dead){ b.q = state.bluePick.to.q; b.r = state.bluePick.to.r; }
+  renderPieces(false);
+  banner('同时落子…');
+  setTimeout(resolve, 420);
+}
+
+function resolve(){
+  var movedIds = {};
+  if (state.redPick) movedIds[state.redPick.id] = 1;
+  if (state.bluePick) movedIds[state.bluePick.id] = 1;
+
+  // ---- 踩雷：移动进雷区的子当场死 ----
+  var mineEvents = [];
+  state.pieces.forEach(function(p){
+    if (p.dead || !movedIds[p.id]) return;
+    if (state.mines[key(p.q, p.r)]){
+      p.dead = true;
+      if (p.el){
+        p.el.classList.add('die');
+        setTimeout(function(){ if (p.el) p.el.style.opacity = '0'; }, 400);
+      }
+      mineEvents.push(p);
+    }
+  });
+
+  // ---- 雷自爆：炸掉周围六格 ----
+  var blastEvents = [];
+  state.pieces.forEach(function(p){
+    if (p.dead || !movedIds[p.id] || p.type !== 'mine') return;
+    var pk = (p.color === 'red') ? state.redPick : state.bluePick;
+    // 只有"原地不动"才算自爆（起点 == 终点）；走一格是普通移动，不该炸
+    if (!pk || !pk.from) return;
+    if (pk.from.q !== pk.to.q || pk.from.r !== pk.to.r) return;
+    var victims = [];
+    state.pieces.forEach(function(o){
+      if (o.dead || o === p) return;
+      if (inBlast(p, o)) victims.push(o);
+    });
+    blastEvents.push({ mine: p, victims: victims });
+  });
+  blastEvents.forEach(function(b){
+    b.mine.dead = true;
+    if (b.mine.el){ b.mine.el.classList.add('die'); setTimeout(function(){ if (b.mine.el) b.mine.el.style.opacity = '0'; }, 400); }
+    b.victims.forEach(function(v){
+      if (v.dead) return;
+      v.dead = true;
+      if (v.el){ v.el.classList.add('die'); setTimeout(function(){ if (v.el) v.el.style.opacity = '0'; }, 400); }
+    });
+  });
+
+  var dest = {};
+  state.pieces.forEach(function(p){
+    if (p.dead) return;
+    var k = key(p.q, p.r);
+    (dest[k] = dest[k] || []).push(p);
+  });
+
+  var dead = [], events = [];
+
+  Object.keys(dest).forEach(function(k){
+    var arr = dest[k];
+    var movers = arr.filter(function(p){ return movedIds[p.id]; });
+    if (!movers.length) return;                 // 没人动进来
+
+    // 谁吃雷，谁跟着一起死
+    var theMine = null;
+    for (var mi = 0; mi < arr.length; mi++){
+      if (arr[mi].type === 'mine' && !movedIds[arr[mi].id]) { theMine = arr[mi]; break; }
+    }
+    if (theMine){
+      // 吃雷 → 连爆：雷自己 + 周围六格，全部带走
+      var blast = [theMine];
+      state.pieces.forEach(function(o){
+        if (o.dead || o === theMine || dead.indexOf(o) >= 0) return;
+        if (inBlast(theMine, o)) blast.push(o);
+      });
+      blast.forEach(function(p){
+        if (p.dead) return;
+        p.dead = true;
+        dead.push(p);
+        if (p.el){
+          p.el.classList.add('die');
+          (function(el){ setTimeout(function(){ el.style.opacity = '0'; }, 400); })(p.el);
+        }
+      });
+      events.push({ kind: 'mineEat', names: blast.map(pieceName) });
+      return;
+    }
+
+    var redArr = arr.filter(function(p){ return p.color === 'red'; });
+    var redN = redArr.length, blueN = arr.length - redN;
+    var redMover = movers.filter(function(p){ return p.color === 'red'; })[0] || null;
+    var blueMover = movers.filter(function(p){ return p.color === 'blue'; })[0] || null;
+
+    var winner = null;
+    if (redMover && blueMover){
+      if (redN > blueN) winner = 'red';
+      else if (blueN > redN) winner = 'blue';
+      else winner = null;                        // 人数一样 → 全死
+    } else {
+      winner = movers[0].color;                  // 只有一方来 → 吃光这格
+    }
+
+    if (!winner){
+      arr.forEach(function(p){ dead.push(p); });
+      events.push({ kind: 'clash', names: arr.map(pieceName),
+                    red: redMover, blue: blueMover, redN: redN, blueN: blueN });
+      return;
+    }
+
+    var survivor = (winner === 'red' ? redMover : blueMover);
+    var victims = arr.filter(function(p){ return p !== survivor; });
+    victims.forEach(function(p){ dead.push(p); });
+    if (victims.length){
+      events.push({
+        kind: (redMover && blueMover) ? 'battle' : 'eat',
+        winner: winner, survivor: survivor, survivorName: pieceName(survivor),
+        victims: victims.map(pieceName),
+        victimPieces: victims.slice(),
+        foe: victims.some(function(v){ return v.color !== survivor.color; }),
+        redN: redN, blueN: blueN, both: !!(redMover && blueMover)
+      });
+    }
+  });
+
+  dead.forEach(function(p){
+    if (p.dead) return;
+    p.dead = true;
+    if (p.el){
+      p.el.classList.add('die');
+      setTimeout(function(){ if (p.el) p.el.style.opacity = '0'; }, 400);
+    }
+  });
+
+  // 只有"吃到对方的子"或"同归于尽"才算交手；自吃不算
+  var realContact = events.some(function(e){ return e.kind === 'clash' || e.foe || e.kind === 'mineEat'; });
+  blastEvents.forEach(function(b){
+    b.victims.forEach(function(v){ if (v.color !== b.mine.color) realContact = true; });
+  });
+  if (realContact) state.idle = 0; else state.idle++;
+
+  // 自己的子吃掉自己的王 → 那个子继位成新王
+  events.forEach(function(e){
+    if (!e.survivor || e.survivor.dead || !e.victimPieces) return;
+    var ateOwnKing = e.victimPieces.some(function(v){
+      return v.type === 'king' && v.color === e.survivor.color;
+    });
+    if (ateOwnKing && e.survivor.type !== 'king'){
+      promote(e.survivor);
+      e.promoted = true;
+    }
+  });
+
+  updateHud();
+  state.pieces.forEach(function(p){ if (p.dead && !p.diedRound) p.diedRound = state.round; });
+
+  // 追帝计数：这回合走到"对方帝上回合所在格"才算
+  var kf = state.kingFrom || {};
+  state.pieces.forEach(function(p){
+    if (p.dead || !movedIds[p.id]) return;
+    var foeColor = p.color === 'red' ? 'blue' : 'red';
+    var foeKingAlive = aliveOf(foeColor).some(function(x){ return x.type === 'king'; });
+    var from = kf[foeColor];
+    if (foeKingAlive && from && p.q === from.q && p.r === from.r) p.chase = (p.chase || 0) + 1;
+    else p.chase = 0;
+  });
+
+  // ---- 这一回合的记录 ----
+  var rp = state.redPick ? byId(state.redPick.id) : null;
+  var bp = state.bluePick ? byId(state.bluePick.id) : null;
+  var rpType = state.redPick ? (state.redPick.type || (rp && rp.type)) : null;
+  var bpType = state.bluePick ? (state.bluePick.type || (bp && bp.type)) : null;
+  var actR = (state.redPick && rpType) ? ('红' + PIECE_DEF[rpType].name + dirArrow(state.redPick.from, state.redPick.to, rpType)) : '红 跳过';
+  var actB = (state.bluePick && bpType) ? ('蓝' + PIECE_DEF[bpType].name + dirArrow(state.bluePick.from, state.bluePick.to, bpType)) : '蓝 跳过';
+  var roundNo = state.round;
+
+  var blastTexts = blastEvents.map(function(b){
+    return '💣 ' + pieceName(b.mine) + ' 自爆' + (b.victims.length ? '，炸掉 ' + b.victims.map(pieceName).join('、') : '，没炸到人');
+  });
+  var texts = blastTexts.concat(mineEvents.map(function(p){
+    return '💀 ' + pieceName(p) + ' 踩雷';
+  })).concat(events.map(function(e){
+    if (e.kind === 'mineEat'){
+      return '💥 ' + e.names.join('、') + ' 一起炸了（吃雷）';
+    }
+    if (e.kind === 'clash'){
+      return '💥 ' + e.names.join('、') + ' 同归于尽';
+    }
+    if (e.kind === 'battle'){
+      var w = e.winner === 'red' ? '红' : '蓝';
+      var mineN = e.winner === 'red' ? e.redN : e.blueN;
+      var foeN = e.winner === 'red' ? e.blueN : e.redN;
+      return '⚔ ' + w + ' ' + mineN + ':' + foeN + ' 胜，' + (e.survivorName || pieceName(e.survivor)) + ' 留下，' + e.victims.join('、') + ' 亡';
+    }
+    return '🍽 ' + (e.survivorName || pieceName(e.survivor)) + ' 吃掉 ' + e.victims.join('、') + (e.promoted ? '，继位为新帝！' : '');
+  }));
+
+  var tail = texts.length ? texts.join('；') : '无接触';
+  var actingText = actR + ' ｜ ' + actB + ' ｜ ' + tail;
+  pushSnapshot(actingText);
+  pushLog('<span class="rn">#' + roundNo + '</span>' + actR + ' ｜ ' + actB + ' ｜ ' + tail,
+          '第' + roundNo + '回合  ' + actR + ' ｜ ' + actB + ' ｜ ' + tail,
+          events.length ? 'hit' : '');
+  banner(texts.length ? texts.join('；') : '擦肩而过');
+
+  var kR = !aliveOf('red').some(function(x){ return x.type === 'king'; });
+  var kB = !aliveOf('blue').some(function(x){ return x.type === 'king'; });
+
+  if (kR && kB){
+    var ar2 = aliveOf('red').length, ab2 = aliveOf('blue').length;
+    if (ar2 > ab2) return setTimeout(function(){ finish('双方同时失去帝，红方子力占优，惨胜'); }, 700);
+    if (ab2 > ar2) return setTimeout(function(){ finish('双方同时失去帝，蓝方子力占优，惨胜'); }, 700);
+    return setTimeout(function(){ finish('双方同时失去帝，平局'); }, 700);
+  }
+  if (kR) return setTimeout(function(){ finish('红方的帝被吃掉了，蓝方获胜'); }, 700);
+  if (kB) return setTimeout(function(){ finish('蓝方的帝被吃掉了，红方获胜'); }, 700);
+
+  setTimeout(nextRound, 700);
+}
+
+var COLLAPSE_AFTER = 15;   // 连续 15 回合无吃子 → 缩一圈
+
+function shrinkArena(){
+  if (state.radius <= 1) return [];   // 最小缩到半径 1（7 格）
+  var r = state.radius;
+  // 外圈的子先挤进内圈，实在没地方才被埋（帝优先）
+  var onRing = [];
+  CELLS.forEach(function(c){
+    var d = Math.max(Math.abs(c.q), Math.abs(c.r), Math.abs(-c.q - c.r));
+    if (d !== r) return;
+    state.collapsed[key(c.q, c.r)] = 1;
+    var p = pieceAt(c.q, c.r);
+    if (p && !p.dead) onRing.push(p);
+  });
+  state.radius--;
+
+  onRing.sort(function(a, b){ return (b.type === 'king' ? 1 : 0) - (a.type === 'king' ? 1 : 0); });
+  var lost = [];
+  onRing.forEach(function(p){
+    var spots = [];
+    DIRS.forEach(function(dd){
+      var nq = p.q + dd[0], nr = p.r + dd[1];
+      if (!cellAt(nq, nr) || isGone(nq, nr)) return;
+      var nd = Math.max(Math.abs(nq), Math.abs(nr), Math.abs(-nq - nr));
+      if (nd > state.radius) return;
+      var occ = pieceAt(nq, nr);
+      if (occ){
+        // 只有帝能挤开自己人（不然缩圈会被自己人堵死）
+        if (p.type !== 'king' || occ.color !== p.color) return;
+        spots.push({ q: nq, r: nr, d: nd, crush: occ });
+        return;
+      }
+      spots.push({ q: nq, r: nr, d: nd });
+    });
+    spots.sort(function(a, b){ return (a.crush ? 1 : 0) - (b.crush ? 1 : 0) || a.d - b.d; });
+    if (spots.length){
+      var sp = spots[0];
+      if (sp.crush){
+        sp.crush.dead = true;
+        if (sp.crush.el){
+          sp.crush.el.classList.add('die');
+          (function(el){ setTimeout(function(){ el.style.opacity = '0'; }, 400); })(sp.crush.el);
+        }
+      }
+      p.q = sp.q; p.r = sp.r;
+    } else {
+      lost.push(p);
+    }
+  });
+  lost.forEach(function(p){
+    p.dead = true;
+    if (p.el){
+      p.el.classList.add('die');
+      setTimeout(function(){ if (p.el) p.el.style.opacity = '0'; }, 400);
+    }
+  });
+  renderPieces(true);
+  paintCells();
+  updateHud();
+  pushLog('⚠ 15 回合没吃子，棋盘缩小一圈', '第' + state.round + '回合  ⚠ 棋盘缩小一圈（半径 ' + state.radius + '）', 'sys');
+  banner('⚠ <b style="color:#ffd166">棋盘缩小一圈！</b>');
+  return lost;
+}
+
+var SIEGE_LIMIT = 10;   // 孤帝最多再撑 10 回合
+
+function loneKing(color){
+  var list = aliveOf(color);
+  return list.length === 1 && list[0].type === 'king';
+}
+
+function siegeTag(color){
+  var n = state.siege ? (state.siege[color] || 0) : 0;
+  if (!n) return '';
+  return ' · <b style="color:#ffd166">孤帝再撑 ' + Math.max(0, SIEGE_LIMIT - n) + ' 回合</b>';
+}
+
+function nextRound(){
+  if (state.over) return;
+
+  // 连追帝两次：下一回合钉住（不能动），然后计数清零
+  state.pieces.forEach(function(p){ if (p.pinned){ p.pinned = false; p.chase = 0; } });
+  state.pieces.forEach(function(p){
+    if (!p.dead && (p.chase || 0) >= 2){
+      p.pinned = true;
+      p.chase = 0;
+      pushLog('📌 ' + pieceName(p) + ' 连追帝两次，下回合被钉住',
+              '第' + state.round + '回合  📌 ' + pieceName(p) + ' 连追帝两次，下回合钉住', 'sys');
+    }
+  });
+
+  // 孤帝围毙：只剩帝且对面还有两子以上，撑不过 SIEGE_LIMIT 回合
+  var rN = aliveOf('red').length, bN = aliveOf('blue').length;
+  state.siege.red = (loneKing('red') && bN >= 2) ? state.siege.red + 1 : 0;
+  state.siege.blue = (loneKing('blue') && rN >= 2) ? state.siege.blue + 1 : 0;
+  if (state.siege.red >= SIEGE_LIMIT) return finish('红方孤帝被围毙，蓝方获胜');
+  if (state.siege.blue >= SIEGE_LIMIT) return finish('蓝方孤帝被围毙，红方获胜');
+
+  if (state.round >= MAX_ROUND){
+    var ar = aliveOf('red').length, ab = aliveOf('blue').length;
+    if (ar > ab) return finish('回合到，红方子力占优，获胜');
+    if (ab > ar) return finish('回合到，蓝方子力占优，获胜');
+    return finish('回合到，平分秋色');
+  }
+  state.round++;
+  beginRed();
+}
+
+/* ================= AI ================= */
+
+/* ---------------- AI 的成长档案：每局结束自己复盘、自己微调 ---------------- */
+var AI_PROFILE_KEY = 'td-ai-profile';
+function defaultAiProfile(){
+  return { gen: 1, games: 0, wins: 0, losses: 0, draws: 0,
+           caution: 1, hunt: 1, king: 1, notes: [] };
+}
+var aiProfile = (function(){
+  try {
+    var v = JSON.parse(localStorage.getItem(AI_PROFILE_KEY));
+    if (v && typeof v.caution === 'number' && typeof v.games === 'number') return v;
+  } catch (e) {}
+  return defaultAiProfile();
+})();
+function saveAiProfile(){
+  try { localStorage.setItem(AI_PROFILE_KEY, JSON.stringify(aiProfile)); } catch (e) {}
+}
+function clampNum(x, a, b){ return Math.max(a, Math.min(b, x)); }
+
+var aiTrail = [];      // 这局 AI 每一步：回合 / 棋子 / 落点 / 吃没吃到
+var lastReview = null; // 最近一次复盘，给结算页用
+
+function resetAiTrail(){ aiTrail = []; }
+
+function aiReviewGame(result){
+  var blueWin = /蓝方获胜|蓝方子力占优/.test(result);
+  var draw = /平局|平分秋色|同归于尽/.test(result);
+  var blunders = [], kills = 0;
+  aiTrail.forEach(function(t){
+    var pc = byId(t.id);
+    if (!pc) return;
+    var vp = (t.vid !== null && t.vid !== undefined) ? byId(t.vid) : null;
+    var killed = !!(vp && vp.dead && vp.diedRound === t.r);
+    if (killed) kills++;
+    var diedSoon = !!(pc.dead && pc.diedRound && pc.diedRound <= t.r + 1);
+    if (diedSoon && !killed) blunders.push(t);
+  });
+  var p = aiProfile;
+  var oldCaution = p.caution, oldHunt = p.hunt;
+  p.games++;
+  if (draw) p.draws++;
+  else if (blueWin) p.wins++;
+  else p.losses++;
+
+  var dc = blunders.length * 0.05 + (blueWin ? 0 : 0.03) - 0.01;
+  p.caution = clampNum(p.caution + Math.max(0, dc), 0.85, 1.5);
+  p.hunt = clampNum(p.hunt + (blueWin ? 0.02 : -0.012), 0.8, 1.3);
+  p.king = clampNum(p.king + (blueWin ? 0 : 0.02), 0.9, 1.45);
+  p.gen = 1 + Math.floor(p.games / 4);
+
+  var lines = [];
+  if (blunders.length){
+    lines.push('被反吃 <b>' + blunders.length + '</b> 次 · 谨慎 ' + oldCaution.toFixed(2) + '→' + p.caution.toFixed(2));
+    blunders.slice(0, 2).forEach(function(t){
+      var nm = PIECE_DEF[t.type] ? PIECE_DEF[t.type].name : '子';
+      lines.push('第' + t.r + '回合 ' + nm + ' 冒进被吃');
+    });
+  } else {
+    lines.push('这局没有明显送子');
+  }
+  if (kills) lines.push('吃到对方 <b>' + kills + '</b> 个子 · 进攻 ' + oldHunt.toFixed(2) + '→' + p.hunt.toFixed(2));
+  if (draw) lines.push('结果：平局，AI 记下这一局');
+
+  p.notes.unshift({ t: Date.now(), text: lines.join('；').replace(/<\/?b>/g, '') });
+  if (p.notes.length > 8) p.notes.length = 8;
+  lastReview = { lines: lines, rounds: state.round };
+  saveAiProfile();
+}
+function promote(p){
+  p.moveAs = p.type;         // 记住原来是什么子，走法沿用它
+  p.type = 'king';
+  if (p.el){
+    p.el.classList.add('promote', 'kinged');
+    var lbl = p.el.querySelector('.lbl');
+    if (lbl) lbl.textContent = '帝';
+    setTimeout(function(){ if (p.el) p.el.classList.remove('promote'); }, 800);
+  }
+  renderPieces(true);
+}
+
+function enemyKing(color){
+  for (var i = 0; i < state.pieces.length; i++){
+    var p = state.pieces[i];
+    if (!p.dead && p.color !== color && p.type === 'king') return p;
+  }
+  return null;
+}
+
+// 棋子价值：帝的价值压倒一切（丢帝=输）
+var PV = { king: 9000, god: 110, xian: 110, jiang: 72, walker: 62, shield: 60, zu: 22, mine: 34, pawn: 16 };
+var AI_LEVELS = {
+  // look=1 会预判对手最可能怎么走；oppTemp 越小，越相信对手走"最优"
+  easy:   { name: '简单', look: 0, temp: 60, noise: 90, mistake: 0.22, lambda: 1 },
+  normal: { name: '普通', look: 1, temp: 26, noise: 16, mistake: 0.02, lambda: 0.5,  oppTemp: 40, keepM: 30, keepO: 40 },
+  hard:   { name: '难',   look: 1, temp: 9,  noise: 5,  mistake: 0,    lambda: 0.4,  oppTemp: 32, keepM: 40, keepO: 56 }
+};
+
+function pv(p){ return PV[p.type] || 16; }
+
+/* 当前局面的快速索引：占位、被谁覆盖、哪些子正被点名 */
+function aiCtx(color){
+  var foe = color === 'red' ? 'blue' : 'red';
+  var occ = {}, byId = {}, reach = {}, threat = {};
+  state.pieces.forEach(function(p){ if (!p.dead){ occ[key(p.q, p.r)] = p; byId[p.id] = p; } });
+  state.pieces.forEach(function(f){
+    if (f.dead || f.color !== foe) return;
+    movesFor(f).forEach(function(m){
+      var k = key(m.q, m.r);
+      reach[k] = (reach[k] || 0) + 1;
+      var o = occ[k];
+      if (o && o.color === color) threat[o.id] = (threat[o.id] || 0) + 1;
+    });
+  });
+  var mk = null;
+  state.pieces.forEach(function(p){ if (!p.dead && p.color === color && p.type === 'king') mk = p; });
+  return { occ: occ, byId: byId, reach: reach, threat: threat, ek: enemyKing(color), mk: mk };
+}
+
+// 一步棋的"直觉分"：眼前能吃到什么、落点危不危险、要不要逃、离对方帝多远
+function aiPrior(color, cand, ctx){
+  var p = ctx.byId[cand.id];
+  if (!p) return -1e9;
+  var to = cand.to, v = pv(p), s = 0;
+  var victim = ctx.occ[key(to.q, to.r)] || null;
+  if (victim && victim.id !== p.id){
+    if (victim.color !== color){
+      s += pv(victim) * (victim.type === 'mine' ? -2.2 : 1);
+      if (victim.type === 'king') s += 260;
+    } else {
+      s -= pv(victim);                     // 吃自己人：按被吃子的价值扣
+    }
+  }
+  if (ctx.threat[p.id]) s += v * 0.7;      // 被点名，先跑
+  var risk = ctx.reach[key(to.q, to.r)] || 0;
+  s -= risk * v * 0.13 * aiProfile.caution;
+  if (p.type === 'king'){
+    if (ctx.threat[p.id]) s += 500 * aiProfile.king;
+    s -= risk * 26 * aiProfile.king;
+  }
+  if (ctx.ek) s += (dist(p, ctx.ek) - dist(to, ctx.ek)) * 4 * aiProfile.hunt;
+  return s;
+}
+
+// 雷原地自爆的"预期收益"（不算别人会不会跑）
+function blastValue(color, mineP){
+  if (!mineP) return 0;
+  var s = -pv(mineP) * 0.6;
+  state.pieces.forEach(function(o){
+    if (o.dead || o.id === mineP.id) return;
+    if (dist(mineP, o) > 1) return;
+    s += o.color === color ? -pv(o) : pv(o) * 1.15;
+  });
+  return s;
+}
+
+/* 影子结算：假设 A 落 (mid→mto)、B 落 (oid→oto)，算这回合我方净掉/赚多少子力
+   只复刻 resolve 的落点规则（含雷与自爆），不碰界面 */
+// 影子结算：返回 { ids, info, dead }，不动真实棋盘
+// 含雷自爆 / 踩雷 / 数人头 / 吃自己的帝继位
+function settleShadow(pieces, mid, mto, oid, oto){
+  var mv = {};
+  mv[mid] = mto;
+  if (oid !== null && oid !== undefined) mv[oid] = oto;
+  var info = {}, ids = [];
+  pieces.forEach(function(p){
+    if (p.dead) return;
+    var e = mv[p.id] || p;
+    info[p.id] = { color: p.color, type: p.type, sq: p.q, sr: p.r, eq: e.q, er: e.r };
+    ids.push(p.id);
+  });
+  var dead = {};
+  function kill(id){ dead[id] = 1; }
+
+  // 1) 雷原地自爆：炸掉起点或终点在周围 6 格的子
+  ids.forEach(function(id){
+    var a = info[id];
+    if (!mv[id] || a.type !== 'mine') return;
+    if (a.eq !== a.sq || a.er !== a.sr) return;
+    ids.forEach(function(j){
+      var b = info[j];
+      if (distCell(a.eq, a.er, b.eq, b.er) <= 1 || distCell(a.eq, a.er, b.sq, b.sr) <= 1) kill(j);
+    });
+  });
+
+  // 2) 落点结算
+  var dests = [mto], seen = {};
+  if (oid !== null && oid !== undefined) dests.push(oto);
+  dests.forEach(function(d){
+    var k = key(d.q, d.r);
+    if (seen[k]) return;
+    seen[k] = 1;
+    var arr = ids.filter(function(id){
+      return !dead[id] && info[id].eq === d.q && info[id].er === d.r;
+    });
+    if (!arr.length) return;
+
+    // 踩到不动的雷：连爆
+    var mineId = null;
+    for (var i = 0; i < arr.length; i++){
+      var a = info[arr[i]];
+      if (a.type === 'mine' && !mv[arr[i]]) { mineId = arr[i]; break; }
+    }
+    if (mineId){
+      var m = info[mineId];
+      ids.forEach(function(id){
+        if (dead[id]) return;
+        var b = info[id];
+        if (distCell(m.eq, m.er, b.eq, b.er) <= 1 || distCell(m.eq, m.er, b.sq, b.sr) <= 1) kill(id);
+      });
+      return;
+    }
+
+    var movers = arr.filter(function(id){ return !!mv[id]; });
+    if (!movers.length) return;
+    var rN = 0, bN = 0;
+    arr.forEach(function(id){ if (info[id].color === 'red') rN++; else bN++; });
+    var rmList = movers.filter(function(id){ return info[id].color === 'red'; });
+    var bmList = movers.filter(function(id){ return info[id].color === 'blue'; });
+    var redMover = rmList.length ? rmList[0] : null;
+    var blueMover = bmList.length ? bmList[0] : null;
+    var winner;
+    if (redMover !== null && blueMover !== null) winner = rN > bN ? 'red' : (bN > rN ? 'blue' : null);
+    else winner = info[movers[0]].color;
+
+    if (!winner){ movers.forEach(kill); arr.forEach(kill); return; }
+    var survivor = winner === 'red' ? redMover : blueMover;
+    if (survivor === null) survivor = movers[0];
+    // 吃掉自己的帝 → 继位
+    var ateOwnKing = arr.some(function(id){
+      return id !== survivor && info[id].type === 'king' && info[id].color === info[survivor].color;
+    });
+    arr.forEach(function(id){ if (id !== survivor) kill(id); });
+    if (ateOwnKing && info[survivor].type !== 'king') info[survivor].type = 'king';
+  });
+
+  return { ids: ids, info: info, dead: dead };
+}
+
+function simPair(color, mid, mto, oid, oto){
+  var r = settleShadow(state.pieces, mid, mto, oid, oto);
+  var delta = 0, aliveR = 0, aliveB = 0, kingR = false, kingB = false;
+  r.ids.forEach(function(id){
+    var a = r.info[id];
+    if (r.dead[id]){ delta += (a.color === color) ? -pv(a) : pv(a); return; }
+    if (a.color === 'red'){ aliveR++; if (a.type === 'king') kingR = true; }
+    else { aliveB++; if (a.type === 'king') kingB = true; }
+  });
+  // 双方帝都没了 → 按剩余子力判胜负；子力一样时算和，但 AI 会尽量避开互爆
+  if (!kingR && !kingB) delta += (aliveR > aliveB ? 9000 : (aliveR < aliveB ? -9000 : -9000));
+  return delta;
+}
+
+function distCell(q1, r1, q2, r2){
+  return dist({ q: q1, r: r1 }, { q: q2, r: r2 });
+}
+
+function softmaxWeights(list, T){
+  var mx = -1e9;
+  list.forEach(function(o){ if (o.prior > mx) mx = o.prior; });
+  var sum = 0, w = [];
+  list.forEach(function(o){ var x = Math.exp((o.prior - mx) / T); w.push(x); sum += x; });
+  return w.map(function(x){ return x / sum; });
+}
+
+function sampleBy(list, T){
+  var mx = -1e9;
+  list.forEach(function(o){ if (o.sc > mx) mx = o.sc; });
+  var sum = 0, w = [];
+  list.forEach(function(o){ var x = Math.exp((o.sc - mx) / T); w.push(x); sum += x; });
+  var r = Math.random() * sum, acc = 0;
+  for (var i = 0; i < list.length; i++){
+    acc += w[i];
+    if (r <= acc) return list[i];
+  }
+  return list[list.length - 1];
+}
+
+function aiCands(color){
+  var out = [];
+  aliveOf(color).forEach(function(p){
+    movesFor(p).forEach(function(m){
+      var o = pieceAt(m.q, m.r);
+      var eatSelf = !!(o && o.color === color);
+      out.push({ id: p.id, to: m, selfEat: eatSelf });
+    });
+    if (p.type === 'mine' && blastValue(color, p) > 25){
+      out.push({ id: p.id, to: { q: p.q, r: p.r }, self: true });
+    }
+  });
+  return out;
+}
+
+function aiChoose(color){
+  var L = AI_LEVELS[state.aiLevel] || AI_LEVELS.normal;
+  var foe = color === 'red' ? 'blue' : 'red';
+  var ctx = aiCtx(color);
+  var cands = aiCands(color);
+  if (!cands.length) return null;
+
+  if (!L.look){
+    var clean = cands.filter(function(c){ return !c.selfEat && !c.self; });
+    if (clean.length) cands = clean;
+    // 简单档也有本能：帝马上要被吃，先跑
+    var kp = null;
+    aliveOf(color).forEach(function(p){ if (p.type === 'king') kp = p; });
+    if (kp && ctx.threat[kp.id]){
+      var esc = movesFor(kp).filter(function(m){
+        var o = pieceAt(m.q, m.r);
+        return !(o && o.color === color);
+      });
+      if (esc.length){
+        esc.sort(function(a, b){ return (ctx.reach[key(a.q, a.r)] || 0) - (ctx.reach[key(b.q, b.r)] || 0); });
+        return { id: kp.id, to: esc[0] };
+      }
+    }
+  }
+  if (L.mistake && Math.random() < L.mistake){
+    return cands[Math.floor(Math.random() * cands.length)];
+  }
+
+  cands.forEach(function(c){
+    c.prior = c.self ? blastValue(color, ctx.byId[c.id]) * 2 : aiPrior(color, c, ctx);
+  });
+
+  // 简单档：只看眼前，不预判
+  if (!L.look){
+    cands.sort(function(a, b){ return b.prior - a.prior; });
+    var pool = cands.slice(0, 14);
+    pool.forEach(function(c){ c.sc = c.prior; });
+    return sampleBy(pool, L.temp);
+  }
+
+  // 对手会怎么走：用同一套直觉打分，softmax 成概率
+  var foeCtx = aiCtx(foe);
+  var opp = [];
+  aliveOf(foe).forEach(function(p){
+    movesFor(p).forEach(function(m){
+      var o = pieceAt(m.q, m.r);
+      if (o && o.color === foe) return;
+      opp.push({ id: p.id, to: m });
+    });
+    if (p.type === 'mine') opp.push({ id: p.id, to: { q: p.q, r: p.r }, self: true });
+  });
+  if (!opp.length){
+    cands.sort(function(a, b){ return b.prior - a.prior; });
+    return cands[0];
+  }
+  opp.forEach(function(o){
+    o.prior = o.self ? blastValue(foe, foeCtx.byId[o.id]) * 2 : aiPrior(foe, o, foeCtx);
+  });
+  opp.sort(function(a, b){ return b.prior - a.prior; });
+  var genBoost = Math.min(6, (aiProfile.gen - 1) * 2);
+  var keepO = (L.keepO || 40) + genBoost;
+  if (state.fastTrain) keepO = Math.min(keepO, 18);
+  opp = opp.slice(0, keepO);
+  var oppT = Math.max(24, (L.oppTemp || 45) - Math.min(10, aiProfile.gen - 1));
+  var pO = softmaxWeights(opp, oppT);
+
+  // 自己的候选也剪枝
+  cands.sort(function(a, b){ return b.prior - a.prior; });
+  var keepM = (L.keepM || 30) + genBoost;
+  if (state.fastTrain) keepM = Math.min(keepM, 14);
+  cands = cands.slice(0, keepM);
+
+  cands.forEach(function(c){
+    var ev = 0;
+    for (var i = 0; i < opp.length; i++){
+      ev += pO[i] * simPair(color, c.id, c.to, opp[i].id, opp[i].to);
+    }
+    c.sc = ev + (L.lambda || 0.4) * c.prior + Math.random() * (L.noise || 0);
+  });
+  return sampleBy(cands, L.temp);
+}
+
+/* ---------------- AI 自练：自己和自己下，挑更强的参数 ---------------- */
+var trainJob = null;
+
+function makeChallenger(){
+  var c = JSON.parse(JSON.stringify(aiProfile));
+  delete c.notes;
+  c.notes = [];
+  var keys = ['caution', 'hunt', 'king'];
+  var k = keys[Math.floor(Math.random() * keys.length)];
+  var d = (Math.random() < 0.5 ? -1 : 1) * 0.05;
+  c[k] = clampNum((c[k] || 1) + d, 0.75, 1.5);
+  c._mut = k + (d > 0 ? '+' : '-');
+  return c;
+}
+
+// 一局纯 AI 对 AI，不碰界面
+function selfPlayOnce(redW, blueW, limitR){
+  var savedPieces = state.pieces, savedRound = state.round;
+  var savedLevel = state.aiLevel, savedProfile = aiProfile;
+  var list = makePieces();
+  state.pieces = list; state.round = 1; state.aiLevel = 'hard'; state.fastTrain = true;
+  var winner = null, rounds = 0;
+  try {
+    for (var rd = 1; rd <= limitR; rd++){
+      state.round = rd;
+      aiProfile = redW;
+      var mr = aiChoose('red');
+      aiProfile = blueW;
+      var mb = aiChoose('blue');
+      aiProfile = savedProfile;
+      if (!mr || !mb) break;
+      var res = settleShadow(list, mr.id, mr.to, mb.id, mb.to);
+      for (var i = 0; i < list.length; i++){
+        var pp = list[i];
+        if (res.dead[pp.id] && !pp.dead){ pp.dead = true; pp.diedRound = rd; }
+        var ii = res.info[pp.id];
+        if (ii && ii.type !== pp.type) pp.type = ii.type;
+      }
+      // 把两边动过的子真正挪到落点（影子里只是算了结果）
+      var mR = list.find(function(p){ return p.id === mr.id; });
+      if (mR && !mR.dead){ mR.q = mr.to.q; mR.r = mr.to.r; }
+      var mB = list.find(function(p){ return p.id === mb.id; });
+      if (mB && !mB.dead){ mB.q = mb.to.q; mB.r = mb.to.r; }
+      rounds = rd;
+      var kR = false, kB = false;
+      for (var j = 0; j < list.length; j++){
+        var q = list[j];
+        if (q.dead || q.type !== 'king') continue;
+        if (q.color === 'red') kR = true; else kB = true;
+      }
+      if (!kR || !kB){ winner = kR ? 'red' : (kB ? 'blue' : 'draw'); break; }
+    }
+  } finally {
+    state.pieces = savedPieces;
+    state.round = savedRound;
+    state.aiLevel = savedLevel;
+    state.fastTrain = false;
+    aiProfile = savedProfile;
+  }
+  var rv = 0, bv = 0;
+  for (var n = 0; n < list.length; n++){
+    var q2 = list[n];
+    if (q2.dead) continue;
+    if (q2.color === 'red') rv += pv(q2); else bv += pv(q2);
+  }
+  if (!winner) winner = rv > bv ? 'red' : (bv > rv ? 'blue' : 'draw');
+  return { winner: winner, rounds: rounds };
+}
+
+function startTraining(n){
+  if (trainJob) return;
+  trainJob = { i: 0, n: n, cw: 0, cl: 0, base: JSON.parse(JSON.stringify(aiProfile)), chal: makeChallenger() };
+  var st = $('aiTrainStatus');
+  if (st) st.textContent = 'AI 自己练 0/' + n + ' …';
+  var btn = $('aiTrain');
+  if (btn) btn.disabled = true;
+  setTimeout(trainStep, 60);
+}
+
+function trainStep(){
+  var t = trainJob;
+  if (!t) return;
+  if (t.i >= t.n){ finishTraining(); return; }
+  var baseIsRed = (t.i % 2 === 0);
+  var res = selfPlayOnce(baseIsRed ? t.base : t.chal, baseIsRed ? t.chal : t.base, 36);
+  var chalColor = baseIsRed ? 'blue' : 'red';
+  if (res.winner === chalColor) t.cw++;
+  else if (res.winner !== 'draw') t.cl++;
+  t.i++;
+  var st = $('aiTrainStatus');
+  if (st) st.textContent = '自练 ' + t.i + '/' + t.n + ' · 挑战者 ' + t.cw + ':' + t.cl;
+  setTimeout(trainStep, 20);
+}
+
+function finishTraining(){
+  var t = trainJob;
+  trainJob = null;
+  if (!t) return;
+  var adopted = t.cw > t.cl;
+  var p = aiProfile;
+  var oldGen = p.gen;
+  var msg;
+  if (adopted){
+    var mut = t.chal._mut;
+    aiProfile = JSON.parse(JSON.stringify(t.chal));
+    delete aiProfile._mut;
+    aiProfile.gen = oldGen + 1;
+    aiProfile.games = p.games; aiProfile.wins = p.wins;
+    aiProfile.losses = p.losses; aiProfile.draws = p.draws;
+    aiProfile.notes = p.notes;
+    msg = '自练 ' + t.n + ' 局，挑战者 ' + t.cw + ':' + t.cl + ' 赢了 → 采纳新参数（' + mut + '）';
+  } else {
+    aiProfile.gen = oldGen + 1;
+    msg = '自练 ' + t.n + ' 局，挑战者 ' + t.cw + ':' + t.cl + ' 没赢 → 保留原参数';
+  }
+  aiProfile.notes.unshift({ t: Date.now(), text: msg });
+  if (aiProfile.notes.length > 8) aiProfile.notes.length = 8;
+  saveAiProfile();
+  var st = $('aiTrainStatus');
+  if (st) st.textContent = msg;
+  var btn = $('aiTrain');
+  if (btn) btn.disabled = false;
+  showAiProfile();
+  toast('AI 自练完成');
+}
+
+function aiRedMove(){
+  if (!state.bothAI || state.phase !== 'red') return;
+  var best = aiChoose('red');
+  if (!best){ state.redPick = null; beginBlue(); return; }
+  var pc = byId(best.id);
+  state.sel = pc;
+  state.movesSrc = { q: pc.q, r: pc.r };
+  state.moves = movesFor(pc);
+  commit('red', pc, best.to);
+}
+
+function aiMove(){
+  var best = aiChoose('blue');
+  if (!best) return;
+  var pc = byId(best.id);
+  var hitP = pieceAt(best.to.q, best.to.r);
+  aiTrail.push({ r: state.round, id: pc.id, type: pc.type, to: best.to,
+                 hit: (hitP && hitP.color === 'red') ? hitP.type : null,
+                 vid: (hitP && hitP.color === 'red') ? hitP.id : null });
+  state.sel = pc;
+  state.movesSrc = { q: pc.q, r: pc.r };
+  state.moves = movesFor(pc);
+  commit('blue', pc, best.to);
+}
+
+/* ================= 联机 ================= */
+var net = { ws: null, code: null, color: null, connected: false, dead: false, hb: null };
+
+function netSend(o){
+  try {
+    if (net.ws && net.ws.readyState === 1){ net.ws.send(JSON.stringify(o)); return true; }
+  } catch (e) {}
+  return false;
+}
+
+function netConnect(onOpen){
+  if (net.ws){ try { net.ws.close(); } catch (e) {} }
+  if (location.protocol === 'file:'){ toast('联机要通过 http:// 打开'); return; }
+  var proto = location.protocol === 'https:' ? 'wss://' : 'ws://';
+  var ws = new WebSocket(proto + location.host + '/ws');
+  net.ws = ws;
+  net.dead = false;
+  ws.onopen = function(){
+    net.connected = true; net.dead = false;
+    clearInterval(net.hb);
+    net.hb = setInterval(function(){ netSend({ t: 'ping' }); }, 20000);
+    if (onOpen) onOpen();
+  };
+  ws.onclose = function(){
+    net.connected = false; net.dead = true;
+    clearInterval(net.hb);
+    if (state.online && state.online.on){
+      banner('⚠ 连接断开，请刷新页面重连');
+      toast('连接断开');
+    }
+  };
+  ws.onerror = function(){ toast('连接失败，检查网络'); };
+  ws.onmessage = function(ev){
+    var m; try { m = JSON.parse(ev.data); } catch (e) { return; }
+    if (m.t === 'room'){
+      net.code = m.code; net.color = m.color;
+      if (m.color === 'red') netShowWaiting(m.code);
+    } else if (m.t === 'start'){
+      startOnlineGame();
+    } else if (m.t === 'turns'){
+      applyTurns(m);
+    } else if (m.t === 'restart'){
+      if (state.online && state.online.on) newGame(false);
+    } else if (m.t === 'peerLeft'){
+      toast('对方离开了');
+      if (state.online && state.online.on){ state.online.on = false; menu(); }
+    } else if (m.t === 'err'){
+      toast(m.msg || '出错了');
+    }
+  };
+}
+
+function showOnline(){
+  var ov = $('ov');
+  ov.innerHTML =
+    '<h2>联机对战</h2>' +
+    '<p>创建房间，把 4 位房间号发给朋友；<br>对方输入房间号加入，两边同时落子。</p>' +
+    '<button class="btn" id="netCreate">创建房间</button>' +
+    '<div class="netRow">' +
+      '<input id="netCode" maxlength="4" placeholder="房间号" autocomplete="off">' +
+      '<button class="btn sub" id="netJoin">加入</button>' +
+    '</div>' +
+    '<p id="netMsg" style="min-height:18px"></p>' +
+    '<button class="btn sub" id="netBack">返回</button>';
+  ov.classList.add('show');
+  $('netCreate').addEventListener('click', function(){
+    netConnect(function(){ netSend({ t: 'create' }); });
+  });
+  $('netJoin').addEventListener('click', function(){
+    var c = ($('netCode').value || '').toUpperCase().trim();
+    if (c.length < 4){ toast('输入 4 位房间号'); return; }
+    netConnect(function(){ netSend({ t: 'join', code: c }); });
+  });
+  $('netBack').addEventListener('click', function(){ menu(); });
+}
+
+function netShowWaiting(code){
+  var msg = $('netMsg');
+  if (msg) msg.innerHTML = '房间号 <b style="font-size:22px;letter-spacing:3px;color:#c9b6ff">' + code + '</b><br>发给朋友，等对方加入…';
+}
+
+function startOnlineGame(){
+  state.online = { on: true, color: net.color, code: net.code, sent: false };
+  hideOverlay();
+  newGame(false);
+  toast('开始：你是' + (net.color === 'red' ? '红方' : '蓝方'));
+}
+
+function startOnlineRound(){
+  hideConfirm();
+  state.redPick = null; state.bluePick = null;
+  state.sel = null; state.moves = []; state.movesSrc = null;
+  state.online.sent = false;
+  setPhase('online');
+  stopTurnClock();
+  paintCells();
+  updateHud();
+  var lim = $('limit');
+  if (lim){ lim.textContent = '联机'; lim.style.color = ''; }
+  var myColor = state.online.color;
+  if (!hasAnyMove(myColor)){
+    netSend({ t: 'move', id: null, to: null });
+    state.online.sent = true;
+    banner('无路可走，等对方…');
+    return;
+  }
+  banner('🌐 选一个子落子');
+}
+
+function applyTurns(m){
+  if (!(state.online && state.online.on)) return;
+  function pick(x){
+    if (!x) return null;
+    var p = byId(x.id);
+    if (!p) return null;
+    return { id: x.id, type: p.type, from: { q: p.q, r: p.r }, to: x.to };
+  }
+  state.redPick = pick(m.red);
+  state.bluePick = pick(m.blue);
+  state.online.sent = false;
+  try { reveal(); } catch (e) { toast('同步出错，请刷新'); if (window.console) console.error(e); }
+}
+
+/* ================= 界面 ================= */
+function updateHud(){
+  $('sR').textContent = aliveOf('red').length;
+  $('sB').textContent = aliveOf('blue').length;
+  var rdEl = $('round');
+  if (rdEl) rdEl.textContent = '回合 ' + state.round;
+  var left = MAX_ROUND - state.round + 1;
+  if (!turnDeadline){
+    $('limit').textContent = left <= 8 ? '只剩 ' + left + ' 回合' : ('上限 ' + MAX_ROUND + ' 回合');
+    $('limit').style.color = '';
+  }
+}
+
+function showHandoff(){
+  var ov = $('ov');
+  ov.innerHTML =
+    '<h2>红方已锁定</h2>' +
+    '<p>把手机交给<b>蓝方</b>。</p>' +
+    '<button class="btn" id="hoBtn">蓝方准备好了</button>';
+  ov.classList.add('show');
+  $('hoBtn').addEventListener('click', function(){ hideOverlay(); beginBlue(); });
+}
+
+function hideOverlay(){
+  var ov = $('ov');
+  ov.classList.remove('show');
+  ov.innerHTML = '';
+}
+
+function finish(text){
+  if (state.over) return;
+  stopTurnClock();
+  state.over = true;
+  state.result = text;
+  setPhase('over');
+  banner('对局结束');
+  pushLog('对局结束：' + text, '=== 第' + state.round + '回合结束：' + text + ' ===', 'sys');
+  if (state.vsAI){ try { aiReviewGame(text); } catch (e) {} }
+  saveGameToHistory();
+  var ov = $('ov');
+  var reviewHtml = '';
+  if (state.vsAI && lastReview){
+    reviewHtml = '<div class="reviewBox"><b>AI 复盘</b><br>' + lastReview.lines.join('<br>') + '</div>';
+  }
+  ov.innerHTML =
+    '<h2>' + text + '</h2>' +
+    '<p>共用 ' + state.round + ' 回合</p>' + reviewHtml +
+    '<button class="btn" id="agBtn">再来一局</button>' +
+    '<div class="lvRow"><span>换个阵型再来：</span>' +
+      '<button class="lv" data-flay="A">A 梯次</button>' +
+      '<button class="lv" data-flay="B">B 将锋</button>' +
+      '<button class="lv" data-flay="C">C 相锋</button>' +
+      '<button class="lv" data-flay="D">D 双翼</button>' +
+    '</div>' +
+    '<button class="btn sub" id="lgBtn">看对局记录</button>' +
+    (state.vsAI ? '<button class="btn sub" id="aiBtn2">🧠 AI 档案</button>' : '') +
+    '<button class="btn sub" id="mnBtn">回到主页面</button>';
+  ov.classList.add('show');
+  $('agBtn').addEventListener('click', function(){
+    if (state.online && state.online.on){ netSend({ t: 'restart' }); banner('等对方确认再来…'); return; }
+    newGame(state.vsAI, state.bothAI);
+  });
+  var fl = ov.querySelectorAll('.lv[data-flay]');
+  for (var i2 = 0; i2 < fl.length; i2++){
+    fl[i2].addEventListener('click', function(){
+      layoutKey = this.dataset.flay;
+      try { localStorage.setItem(LAYOUT_KEY, layoutKey); } catch (e) {}
+      newGame(state.vsAI, state.bothAI);
+    });
+  }
+  $('lgBtn').addEventListener('click', showLog);
+  if ($('aiBtn2')) $('aiBtn2').addEventListener('click', showAiProfile);
+  $('mnBtn').addEventListener('click', menu);
+}
+
+function showAiProfile(){
+  var p = aiProfile;
+  var list = $('aiList');
+  if (!list) return;
+  list.innerHTML = '';
+  var add = function(html){
+    var d = document.createElement('div');
+    d.className = 'logRow';
+    d.innerHTML = html;
+    list.appendChild(d);
+  };
+  $('aiGen').textContent = '第 ' + p.gen + ' 代';
+  add('已下 <b>' + p.games + '</b> 局 ｜ 胜 <b>' + p.wins + '</b> · 负 <b>' + p.losses + '</b> · 平 <b>' + p.draws + '</b>');
+  add('谨慎 <b>' + p.caution.toFixed(2) + '</b> ｜ 进攻 <b>' + p.hunt.toFixed(2) + '</b> ｜ 护帝 <b>' + p.king.toFixed(2) + '</b>');
+  add('每 4 局升 1 代；输了会复盘、被反吃会让它更谨慎。');
+  if (!p.notes.length){
+    add('还没有复盘记录，和 AI 打一局吧。');
+  } else {
+    p.notes.forEach(function(n){
+      var d = new Date(n.t);
+      add('<span class="rn">' + (d.getMonth() + 1) + '/' + d.getDate() + ' ' +
+          ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2) +
+          '</span>' + n.text);
+    });
+  }
+  $('aiModal').classList.add('show');
+}
+
+function menu(){
+  if (state.online && state.online.on){
+    state.online.on = false;
+    try { if (net.ws) net.ws.close(); } catch (e) {}
+  }
+  var ov = $('ov');
+  ov.innerHTML =
+    '<h2>双影棋</h2>' +
+    '<p>双方<b>同时</b>各动一个子。<br>只有你一个人来 → 吃掉这格<b>所有</b>子；<br>两边都来 → <b>数人头</b>，多的赢、只留动子；<br>人数一样 → 一起死。</p>' +
+    '<div class="legend">' +
+      '<div><i>帝</i> 六向走 1 格</div><div><i>将</i> 走 1 格或直跳 2 格</div>' +
+      '<div><i>神</i> 六向直线，遇子停</div><div><i>仙</i> 相的方向，不限格数</div>' +
+      '<div style="grid-column:1/3"><i>盾</i> 直跳+斜跳共 12 个落点，会挡住路线</div>' +
+      '<div><i>相</i> 走 1 格或斜跳 2 格</div>' +
+      '<div><i>兵</i> 只能向前 3 向</div><div><i>继位</i> 吃自己的帝变新帝，走法继承</div>' +
+      '<div><i>雷</i> 自爆，炸掉周围六格</div><div><i>卒</i> 周围六格各一步</div>' +
+      '<div style="grid-column:1/3"><i>目标</i> 吃掉对方的帝；只剩帝且对面还有子 → 10 回合内不翻盘即被围毙</div>' +
+      '<div style="grid-column:1/3"><i>追帝</i> 同一个子连追两次帝，下一回合被钉住不能动</div>' +
+      '<div style="grid-column:1/3"><i>追帝</i> 同一个子连追两次帝，下一回合被钉住不能动</div>' +
+      '<div style="grid-column:1/3"><i>同归于尽</i> 双帝同时死 → 比剩余子力，多者惨胜</div>' +
+    '</div>' +
+    '<button class="btn" id="m1">双人同屏</button>' +
+    '<div class="lvRow"><span>和 AI 打：</span>' +
+      '<button class="lv" data-lv="easy">简单</button>' +
+      '<button class="lv" data-lv="normal">普通</button>' +
+      '<button class="lv" data-lv="hard">难</button>' +
+    '</div>' +
+    '<div class="lvRow"><span>阵型：</span>' +
+      '<button class="lv lay" data-lay="A">A 护帝</button>' +
+      '<button class="lv lay" data-lay="B">B 宽翼</button>' +
+      '<button class="lv lay" data-lay="C">C 双盾</button>' +
+      '<button class="lv lay" data-lay="D">D 前压</button>' +
+    '</div>' +
+    '<button class="btn sub" id="mHist">📜 历史对局</button>' +
+    '<button class="btn sub" id="mAI">🧠 AI 档案</button>' +
+    '<button class="btn sub" id="mWatch">🤖 AI 对 AI（观战）</button>' +
+    '<button class="btn sub" id="mNet">🌐 联机对战</button>' +
+    '<div class="ver">v 12/07 #16 · 蓝方视角</div>';
+  ov.classList.add('show');
+  $('m1').addEventListener('click', function(){ newGame(false); });
+  var histBtn = $('mHist');
+  if (histBtn) histBtn.addEventListener('click', function(){ showHistory(); });
+  var aiBtn = $('mAI');
+  if (aiBtn) aiBtn.addEventListener('click', showAiProfile);
+  var watchBtn = $('mWatch');
+  if (watchBtn) watchBtn.addEventListener('click', function(){ newGame(true, true); });
+  var netBtn = $('mNet');
+  if (netBtn) netBtn.addEventListener('click', showOnline);
+  var lvBtns = ov.querySelectorAll('.lv[data-lv]');
+  for (var i = 0; i < lvBtns.length; i++){
+    lvBtns[i].classList.toggle('on', lvBtns[i].dataset.lv === state.aiLevel);
+    lvBtns[i].addEventListener('click', function(){
+      state.aiLevel = this.dataset.lv;
+      saveLevel();
+      newGame(true);
+    });
+  }
+  var layBtns = ov.querySelectorAll('.lay');
+  for (var j = 0; j < layBtns.length; j++){
+    layBtns[j].classList.toggle('on', layBtns[j].dataset.lay === layoutKey);
+    layBtns[j].addEventListener('click', function(){
+      layoutKey = this.dataset.lay;
+      try { localStorage.setItem(LAYOUT_KEY, layoutKey); } catch (e) {}
+      var all = ov.querySelectorAll('.lay');
+      for (var k = 0; k < all.length; k++) all[k].classList.toggle('on', all[k].dataset.lay === layoutKey);
+      toast('阵型 ' + layoutKey + '：' + LAYOUTS[layoutKey].name);
+    });
+  }
+}
+
+/* ================= 输入 ================= */
+function bind(){
+  boardEl = $('board');
+  boardEl.addEventListener('pointerdown', function(e){
+    var t = e.target;
+    if (t && t.dataset && t.dataset.q !== undefined){
+      onCell(+t.dataset.q, +t.dataset.r);
+      return;
+    }
+    // 点在棋子上：用它所在的格子
+    var p = t && t.closest ? t.closest('.pc') : null;
+    if (p){ /* 棋子层不接事件，兜底：按坐标找格子 */ }
+    var rc = boardEl.getBoundingClientRect();
+    var x = e.clientX - rc.left, y = e.clientY - rc.top;
+    if (state.viewFlip){ x = rc.width - x; y = rc.height - y; }
+    var hit = null, bd = 1e9;
+    CELLS.forEach(function(c){
+      var dx = x - c.cx, dy = y - c.cy;
+      var d = Math.sqrt(dx * dx + dy * dy);
+      if (d < bd){ bd = d; hit = c; }
+    });
+    if (hit && bd < SIZE * 1.5) onCell(hit.q, hit.r);
+  });
+
+  $('confirmYes').addEventListener('click', function(){
+    var fn = pendingConfirm;
+    hideConfirm();
+    if (fn) fn();
+  });
+  $('confirmNo').addEventListener('click', function(){
+    var drop = pendingDeselect;
+    hideConfirm();
+    if (drop){
+      state.sel = null; state.moves = []; state.movesSrc = null;   // 取消 → 自动放下
+      paintCells();
+      banner('已放下');
+    }
+  });
+
+  $('bombBtn').addEventListener('click', function(){
+    if (!state.sel || state.sel.type !== 'mine') return;
+    var ph = state.phase;
+    if (ph !== 'red' && ph !== 'blue') return;
+    var color = ph === 'red' ? 'red' : 'blue';
+    var mine = state.sel;
+    var foes = 0, allies = 0;
+    state.pieces.forEach(function(o){
+      if (o.dead || o === mine) return;
+      if (dist({ q: mine.q, r: mine.r }, { q: o.q, r: o.r }) !== 1) return;
+      if (o.color === color) allies++; else foes++;
+    });
+    askConfirm('自爆？炸周围 6 格（敌 ' + foes + ' / 我 ' + allies + '）', function(){
+      commit(color, mine, { q: mine.q, r: mine.r });
+    });
+  });
+
+  $('giveUpBtn').addEventListener('click', function(){
+    if (state.phase === 'over' || state.phase === 'idle'){ banner('还没开始'); return; }
+    var who = state.vsAI ? 'red' : ((state.phase === 'blue') ? 'blue' : 'red');
+    askConfirm((who === 'red' ? '红方' : '蓝方') + '认输？', function(){
+      finish((who === 'red' ? '红方' : '蓝方') + '认输，' + (who === 'red' ? '蓝方' : '红方') + '获胜');
+    });
+  });
+
+  $('logBtn').addEventListener('click', showLog);
+  $('logHist').addEventListener('click', function(){
+    logView = 'history';
+    renderHistoryList();
+  });
+  $('logClose').addEventListener('click', hideLog);
+  $('aiClose').addEventListener('click', function(){ $('aiModal').classList.remove('show'); });
+  $('aiModal').addEventListener('click', function(e){ if (e.target === $('aiModal')) $('aiModal').classList.remove('show'); });
+  $('aiTrain').addEventListener('click', function(){ startTraining(6); });
+  $('replayClose').addEventListener('click', function(){ $('replayModal').classList.remove('show'); });
+  $('replayPrev').addEventListener('click', function(){ replayStep(-1); });
+  $('replayNext').addEventListener('click', function(){ replayStep(1); });
+  $('replayRange').addEventListener('input', function(){
+    replayIdx = parseInt(this.value, 10) || 0;
+    renderReplay();
+  });
+  $('logCopy').addEventListener('click', copyLog);
+  $('logModal').addEventListener('click', function(e){ if (e.target === $('logModal')) hideLog(); });
+
+  window.addEventListener('resize', layout);
+  window.addEventListener('orientationchange', function(){ setTimeout(layout, 120); });
+  if (window.ResizeObserver) new ResizeObserver(layout).observe($('board').parentNode);
+}
+
+/* ================= 启动 ================= */
+loadLevel();
+buildBoard();
+bind();
+layout();
+menu();
+
+/* 调试 */
+window.__td = {
+  state: state,
+  cells: CELLS,
+  newGame: newGame,
+  tap: onCell,
+  movesFor: movesFor,
+  pieceAt: pieceAt,
+  dist: dist,
+  reveal: reveal,
+  resolve: resolve,
+  alive: aliveOf,
+  cellAt: cellAt,
+  log: function(){ return logText.slice(); },
+  showLog: showLog,
+  aiChoose: aiChoose,
+  simPair: simPair,
+  settleShadow: settleShadow,
+  selfPlayOnce: selfPlayOnce,
+  setLayout: function(k){ if (LAYOUTS[k]) layoutKey = k; },
+  net: net, applyTurns: applyTurns, startOnlineGame: startOnlineGame,
+  layouts: LAYOUTS,
+  aiPrior: aiPrior,
+  aiCtx: aiCtx,
+  levels: AI_LEVELS,
+  commit: commit,
+  resolve: resolve,
+  timeoutTurn: function(){ onTurnTimeout(); },
+  countMoves: function(color){ var n = 0; aliveOf(color).forEach(function(p){ n += movesFor(p).length; }); return n; },
+  setDeadline: function(ms){ turnDeadline = Date.now() + ms; }
+};
+})();
+</script>
+</body>
+</html>

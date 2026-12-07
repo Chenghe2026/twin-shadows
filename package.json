@@ -1,0 +1,12 @@
+{
+  "name": "twin-shadows",
+  "version": "1.0.0",
+  "private": true,
+  "description": "双影棋 · 联机服务（静态页面 + WebSocket 房间）",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "ws": "^8.23.1"
+  }
+}
